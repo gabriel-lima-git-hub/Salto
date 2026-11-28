@@ -77,9 +77,23 @@ export function CartaoAgendamento({
           <span className="text-muted-foreground">{t("Atendente")}:</span>{" "}
           {nomeDe(item.attendant_user_id)}
         </p>
-        {[item.vehicle_brand, item.vehicle_model, item.vehicle_plate].filter(Boolean).length > 0 && (
+        {[
+          item.vehicle_brand,
+          item.vehicle_model,
+          item.vehicle_year_model != null ? String(item.vehicle_year_model) : null,
+          item.vehicle_color,
+          item.vehicle_plate,
+        ].filter(Boolean).length > 0 && (
           <p className="text-muted-foreground">
-            {[item.vehicle_brand, item.vehicle_model, item.vehicle_plate].filter(Boolean).join(" · ")}
+            {[
+              item.vehicle_brand,
+              item.vehicle_model,
+              item.vehicle_year_model != null ? String(item.vehicle_year_model) : null,
+              item.vehicle_color,
+              item.vehicle_plate,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         )}
       </CardContent>
