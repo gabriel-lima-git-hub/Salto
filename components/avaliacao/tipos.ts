@@ -11,6 +11,13 @@ export interface AgendamentoAvaliacao {
   vehicle_plate: string | null;
   vehicle_brand: string | null;
   vehicle_model: string | null;
+  vehicle_year_manufacture: number | null;
+  vehicle_year_model: number | null;
+  vehicle_transmission: string | null;
+  vehicle_fuel: string | null;
+  vehicle_color: string | null;
+  vehicle_km: number | null;
+  vehicle_km_purchase: number | null;
   notes: string | null;
   status: StatusAvaliacao;
   client_email?: string | null;

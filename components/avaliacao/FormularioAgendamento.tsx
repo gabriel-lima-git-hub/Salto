@@ -85,13 +85,32 @@ export function FormularioAgendamento({
   const [placa, setPlaca] = useState("");
   const [marca, setMarca] = useState("");
   const [modelo, setModelo] = useState("");
+  const [anoFabricacao, setAnoFabricacao] = useState("");
+  const [anoModelo, setAnoModelo] = useState("");
+  const [cambio, setCambio] = useState("");
+  const [combustivel, setCombustivel] = useState("");
+  const [cor, setCor] = useState("");
+  const [kmAtual, setKmAtual] = useState("");
+  const [kmCompra, setKmCompra] = useState("");
   const [marcaManual, setMarcaManual] = useState(false);
   const [modeloManual, setModeloManual] = useState(false);
-  /** Placa cuja marca/modelo atuais ainda valem. Mudou a placa, o par sai. */
+  /** Placa cujos dados da API ainda valem. Mudou a placa, limpa o bloco. */
   const [placaVinculada, setPlacaVinculada] = useState<string | null>(null);
   /** Só depois que a consulta não devolve o veículo. */
-  const [marcaModeloLiberados, setMarcaModeloLiberados] = useState(false);
+  const [dadosVeiculoLiberados, setDadosVeiculoLiberados] = useState(false);
   const [notas, setNotas] = useState("");
+
+  function limparDadosDaPlaca() {
+    setMarca("");
+    setModelo("");
+    setAnoFabricacao("");
+    setAnoModelo("");
+    setCambio("");
+    setCombustivel("");
+    setCor("");
+    setMarcaManual(false);
+    setModeloManual(false);
+  }
 
   const contatoLookup = useContatoPorTelefone(telefone);
   const consultaPlaca = useConsultaPlaca();
@@ -116,7 +135,7 @@ export function FormularioAgendamento({
       const placaSalva = edicao.vehicle_plate ?? "";
       setPlaca(placaSalva);
       setPlacaVinculada(normalizarPlaca(placaSalva));
-      setMarcaModeloLiberados(false);
+      setDadosVeiculoLiberados(false);
       const brand = edicao.vehicle_brand ?? "";
       const model = edicao.vehicle_model ?? "";
       // Compatível com legado: valor fora do catálogo = preenchimento manual.
@@ -127,6 +146,15 @@ export function FormularioAgendamento({
         Boolean(model) && !ehModeloDoCatalogo(brandManual ? null : brand, model);
       setModelo(model);
       setModeloManual(modelManual);
+      setAnoFabricacao(
+        edicao.vehicle_year_manufacture != null ? String(edicao.vehicle_year_manufacture) : "",
+      );
+      setAnoModelo(edicao.vehicle_year_model != null ? String(edicao.vehicle_year_model) : "");
+      setCambio(edicao.vehicle_transmission ?? "");
+      setCombustivel(edicao.vehicle_fuel ?? "");
+      setCor(edicao.vehicle_color ?? "");
+      setKmAtual(edicao.vehicle_km != null ? String(edicao.vehicle_km) : "");
+      setKmCompra(edicao.vehicle_km_purchase != null ? String(edicao.vehicle_km_purchase) : "");
       setNotas(edicao.notes ?? "");
     } else {
       setNome("");
@@ -140,11 +168,10 @@ export function FormularioAgendamento({
       setHora(prefillHora ?? "09:00");
       setPlaca("");
       setPlacaVinculada(null);
-      setMarcaModeloLiberados(false);
-      setMarca("");
-      setModelo("");
-      setMarcaManual(false);
-      setModeloManual(false);
+      setDadosVeiculoLiberados(false);
+      limparDadosDaPlaca();
+      setKmAtual("");
+      setKmCompra("");
       setNotas("");
     }
   }, [aberto, edicao, unidades, prefillData, prefillHora]);
@@ -189,6 +216,13 @@ export function FormularioAgendamento({
         vehicle_plate: placaOk,
         vehicle_brand: marca.trim() || undefined,
         vehicle_model: modelo.trim() || undefined,
+        vehicle_year_manufacture: anoFabricacao.trim() ? Number(anoFabricacao) : null,
+        vehicle_year_model: anoModelo.trim() ? Number(anoModelo) : null,
+        vehicle_transmission: cambio.trim() || undefined,
+        vehicle_fuel: combustivel.trim() || undefined,
+        vehicle_color: cor.trim() || undefined,
+        vehicle_km: kmAtual.trim() ? Number(kmAtual) : null,
+        vehicle_km_purchase: kmCompra.trim() ? Number(kmCompra) : null,
         notes: notas.trim() || undefined,
       };
 
@@ -349,11 +383,8 @@ export function FormularioAgendamento({
                     setPlaca(next);
                     if (normalizarPlaca(next) === placaVinculada) return;
                     setPlacaVinculada(null);
-                    setMarcaModeloLiberados(false);
-                    setMarca("");
-                    setModelo("");
-                    setMarcaManual(false);
-                    setModeloManual(false);
+                    setDadosVeiculoLiberados(false);
+                    limparDadosDaPlaca();
                   }}
                   className="flex-1"
                 />
@@ -366,17 +397,26 @@ export function FormularioAgendamento({
                       onSuccess: (veiculo) => {
                         setPlaca(veiculo.placa);
                         setPlacaVinculada(veiculo.placa);
-                        setMarcaModeloLiberados(false);
+                        setDadosVeiculoLiberados(false);
                         const flags = flagsCatalogoParaUi(veiculo);
                         setMarca(flags.marca);
                         setMarcaManual(flags.marcaManual);
                         setModelo(flags.modelo);
                         setModeloManual(flags.modeloManual);
+                        setAnoFabricacao(
+                          veiculo.ano_fabricacao != null ? String(veiculo.ano_fabricacao) : "",
+                        );
+                        setAnoModelo(
+                          veiculo.ano_modelo != null ? String(veiculo.ano_modelo) : "",
+                        );
+                        setCambio(veiculo.cambio ?? "");
+                        setCombustivel(veiculo.combustivel ?? "");
+                        setCor(veiculo.cor ?? "");
                         toast.success(t("Dados do veículo preenchidos pela placa."));
                       },
                       onError: (err) => {
                         if (!liberarMarcaModeloAposConsulta(err)) return;
-                        setMarcaModeloLiberados(true);
+                        setDadosVeiculoLiberados(true);
                       },
                     });
                   }}
@@ -385,9 +425,9 @@ export function FormularioAgendamento({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                {marcaModeloLiberados
-                  ? t("A consulta não devolveu o veículo. Informe marca e modelo.")
-                  : t("Marca e modelo são preenchidos pela consulta da placa.")}
+                {dadosVeiculoLiberados
+                  ? t("A consulta não devolveu o veículo. Informe os dados manualmente.")
+                  : t("Os dados do veículo são preenchidos pela consulta da placa.")}
               </p>
             </div>
             <SeletorCatalogoComManual
@@ -396,9 +436,9 @@ export function FormularioAgendamento({
               valor={marca}
               manual={marcaManual}
               opcoes={MARCAS_CATALOGO}
-              desabilitado={!marcaModeloLiberados}
+              desabilitado={!dadosVeiculoLiberados}
               placeholderVazio={
-                marcaModeloLiberados ? t("Opcional") : t("Consulte a placa primeiro")
+                dadosVeiculoLiberados ? t("Opcional") : t("Consulte a placa primeiro")
               }
               onChange={({ valor, manual }) => {
                 setMarca(valor);
@@ -424,9 +464,9 @@ export function FormularioAgendamento({
               manual={modeloManual || marcaManual}
               travarManual={marcaManual}
               opcoes={modelosDisponiveis}
-              desabilitado={!marcaModeloLiberados || !marca.trim()}
+              desabilitado={!dadosVeiculoLiberados || !marca.trim()}
               placeholderVazio={
-                !marcaModeloLiberados
+                !dadosVeiculoLiberados
                   ? t("Consulte a placa primeiro")
                   : !marca.trim()
                     ? t("Selecione a marca primeiro")
@@ -439,6 +479,77 @@ export function FormularioAgendamento({
                 setModeloManual(manual || marcaManual);
               }}
             />
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
+                <Label htmlFor="av-ano-fab">{t("Ano de fabricação")}</Label>
+                <Input
+                  id="av-ano-fab"
+                  inputMode="numeric"
+                  value={anoFabricacao}
+                  disabled={!dadosVeiculoLiberados}
+                  onChange={(e) => setAnoFabricacao(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="av-ano-mod">{t("Ano do modelo")}</Label>
+                <Input
+                  id="av-ano-mod"
+                  inputMode="numeric"
+                  value={anoModelo}
+                  disabled={!dadosVeiculoLiberados}
+                  onChange={(e) => setAnoModelo(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
+                <Label htmlFor="av-cambio">{t("Câmbio")}</Label>
+                <Input
+                  id="av-cambio"
+                  value={cambio}
+                  disabled={!dadosVeiculoLiberados}
+                  onChange={(e) => setCambio(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="av-combustivel">{t("Combustível")}</Label>
+                <Input
+                  id="av-combustivel"
+                  value={combustivel}
+                  disabled={!dadosVeiculoLiberados}
+                  onChange={(e) => setCombustivel(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="av-cor">{t("Cor do veículo")}</Label>
+              <Input
+                id="av-cor"
+                value={cor}
+                disabled={!dadosVeiculoLiberados}
+                onChange={(e) => setCor(e.target.value)}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
+                <Label htmlFor="av-km">{t("Quilometragem")}</Label>
+                <Input
+                  id="av-km"
+                  inputMode="numeric"
+                  value={kmAtual}
+                  onChange={(e) => setKmAtual(e.target.value.replace(/\D/g, ""))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="av-km-compra">{t("Comprou com (km)")}</Label>
+                <Input
+                  id="av-km-compra"
+                  inputMode="numeric"
+                  value={kmCompra}
+                  onChange={(e) => setKmCompra(e.target.value.replace(/\D/g, ""))}
+                />
+              </div>
+            </div>
           </section>
 
           <section className="space-y-2">

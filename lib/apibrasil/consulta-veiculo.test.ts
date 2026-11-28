@@ -8,6 +8,7 @@ const PAYLOAD_EXEMPLO = {
   anoModelo: "2020",
   caixaCambio: "Automatica",
   combustivel: "FLEX",
+  corVeiculo: "PRATA",
   familia: "TRACKER",
   marca: "CHEVROLET",
   marcaModelo: "GM/TRACKER LTZ",
@@ -45,6 +46,7 @@ describe("extrairVersao / mapearVeiculoDaApiBrasil", () => {
       ano_modelo: 2020,
       cambio: "Automatica",
       combustivel: "FLEX",
+      cor: "PRATA",
     });
     expect(v?.marca.toLowerCase()).toBe("chevrolet");
   });

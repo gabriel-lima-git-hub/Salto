@@ -11,6 +11,7 @@ import { useAvaliacao, useMutacaoAvaliacao } from "@/hooks/avaliacao/useAvaliaco
 import { useConsultaPlaca } from "@/hooks/avaliacao/useConsultaPlaca";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
+import { liberarMarcaModeloAposConsulta } from "@/lib/avaliacao/consulta-placa-agendamento";
 import {
   ETAPAS_COMPLETAS,
   ETAPAS_REPASSE,
@@ -36,6 +37,8 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
   );
   const [etapa, setEtapa] = useState<EtapaAvaliacao>("veiculo");
   const [fotos, setFotos] = useState<Foto[]>([]);
+  /** Liberados só quando a consulta de placa não devolve o veículo. */
+  const [dadosVeiculoLiberados, setDadosVeiculoLiberados] = useState(false);
   const concluida = !!data?.concluida_at;
 
   useEffect(() => {
@@ -67,6 +70,9 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
   const estrutura = (data.estrutura ?? {}) as Record<string, unknown>;
   const negocio = (data.negocio ?? {}) as Record<string, unknown>;
   const laudo = (data.status_laudo as StatusLaudo) || "incompleta";
+  // Dados da placa ficam travados até a consulta retornar (sucesso preenche;
+  // falha libera). Km é sempre do avaliador.
+  const camposDaPlacaTravados = !concluida && !dadosVeiculoLiberados;
 
   async function persist(patch: Record<string, unknown>) {
     await salvar.mutateAsync(patch);
@@ -189,6 +195,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               onConsultar={(placa) => {
                 consultaPlaca.mutate(placa, {
                   onSuccess: (v) => {
+                    setDadosVeiculoLiberados(false);
                     void salvar
                       .mutateAsync({
                         veiculo: {
@@ -201,6 +208,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
                           ano_modelo: v.ano_modelo ?? null,
                           ...(v.cambio ? { cambio: v.cambio } : {}),
                           ...(v.combustivel ? { combustivel: v.combustivel } : {}),
+                          ...(v.cor ? { cor: v.cor } : {}),
                         },
                       })
                       .then(async () => {
@@ -208,31 +216,40 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
                         await refetch();
                       });
                   },
+                  onError: (err) => {
+                    if (!liberarMarcaModeloAposConsulta(err)) return;
+                    setDadosVeiculoLiberados(true);
+                  },
                 });
               }}
             />
+            <p className="text-xs text-muted-foreground">
+              {dadosVeiculoLiberados
+                ? t("A consulta não devolveu o veículo. Informe os dados manualmente.")
+                : t("Os dados do veículo são preenchidos pela consulta da placa.")}
+            </p>
             <Campo
               label={t("Marca")}
               value={String(veiculo.marca ?? "")}
-              disabled={concluida}
+              disabled={concluida || camposDaPlacaTravados}
               onChange={(v) => void persist({ veiculo: { ...veiculo, marca: v } })}
             />
             <Campo
               label={t("Modelo")}
               value={String(veiculo.modelo ?? "")}
-              disabled={concluida}
+              disabled={concluida || camposDaPlacaTravados}
               onChange={(v) => void persist({ veiculo: { ...veiculo, modelo: v } })}
             />
             <Campo
               label={t("Versão")}
               value={String(veiculo.versao ?? "")}
-              disabled={concluida}
+              disabled={concluida || camposDaPlacaTravados}
               onChange={(v) => void persist({ veiculo: { ...veiculo, versao: v } })}
             />
             <Campo
               label={t("Ano de fabricação")}
               value={veiculo.ano_fabricacao != null ? String(veiculo.ano_fabricacao) : ""}
-              disabled={concluida}
+              disabled={concluida || camposDaPlacaTravados}
               onChange={(v) =>
                 void persist({
                   veiculo: {
@@ -243,9 +260,9 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               }
             />
             <Campo
-              label={t("Ano modelo")}
+              label={t("Ano do modelo")}
               value={veiculo.ano_modelo != null ? String(veiculo.ano_modelo) : ""}
-              disabled={concluida}
+              disabled={concluida || camposDaPlacaTravados}
               onChange={(v) =>
                 void persist({
                   veiculo: { ...veiculo, ano_modelo: v.trim() ? Number(v) : null },
@@ -253,7 +270,25 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               }
             />
             <Campo
-              label={t("Km atual")}
+              label={t("Câmbio")}
+              value={String(veiculo.cambio ?? "")}
+              disabled={concluida || camposDaPlacaTravados}
+              onChange={(v) => void persist({ veiculo: { ...veiculo, cambio: v } })}
+            />
+            <Campo
+              label={t("Combustível")}
+              value={String(veiculo.combustivel ?? "")}
+              disabled={concluida || camposDaPlacaTravados}
+              onChange={(v) => void persist({ veiculo: { ...veiculo, combustivel: v } })}
+            />
+            <Campo
+              label={t("Cor do veículo")}
+              value={String(veiculo.cor ?? "")}
+              disabled={concluida || camposDaPlacaTravados}
+              onChange={(v) => void persist({ veiculo: { ...veiculo, cor: v } })}
+            />
+            <Campo
+              label={t("Quilometragem")}
               value={veiculo.km_atual != null ? String(veiculo.km_atual) : ""}
               disabled={concluida}
               onChange={(v) =>
@@ -263,16 +298,14 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               }
             />
             <Campo
-              label={t("Câmbio")}
-              value={String(veiculo.cambio ?? "")}
+              label={t("Comprou com (km)")}
+              value={veiculo.km_compra != null ? String(veiculo.km_compra) : ""}
               disabled={concluida}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, cambio: v } })}
-            />
-            <Campo
-              label={t("Combustível")}
-              value={String(veiculo.combustivel ?? "")}
-              disabled={concluida}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, combustivel: v } })}
+              onChange={(v) =>
+                void persist({
+                  veiculo: { ...veiculo, km_compra: v ? Number(v) : null },
+                })
+              }
             />
           </>
         )}

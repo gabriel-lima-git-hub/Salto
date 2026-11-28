@@ -15758,12 +15758,22 @@ export const DICIONARIO: Traducoes = {
   "Marca e modelo são preenchidos pela consulta da placa.": {
     es: "La marca y el modelo se rellenan con la consulta de la placa.",
   },
+  "Os dados do veículo são preenchidos pela consulta da placa.": {
+    es: "Los datos del vehículo se rellenan con la consulta de la placa.",
+  },
   "A consulta não devolveu o veículo. Informe marca e modelo.": {
     es: "La consulta no devolvió el vehículo. Indica la marca y el modelo.",
   },
+  "A consulta não devolveu o veículo. Informe os dados manualmente.": {
+    es: "La consulta no devolvió el vehículo. Indica los datos manualmente.",
+  },
   "Consulte a placa primeiro": { es: "Consulta la placa primero" },
   "Ano de fabricação": { es: "Año de fabricación" },
+  "Ano do modelo": { es: "Año del modelo" },
   "Ano modelo": { es: "Año modelo" },
+  "Cor do veículo": { es: "Color del vehículo" },
+  Quilometragem: { es: "Kilometraje" },
+  "Comprou com (km)": { es: "Compró con (km)" },
   "Agendamento atualizado.": { es: "Cita actualizada." },
   "Nome, placa ou modelo": { es: "Nombre, placa o modelo" },
   Agendado: { es: "Agendado" },

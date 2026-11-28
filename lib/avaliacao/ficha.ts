@@ -68,6 +68,7 @@ export const veiculoSchema = z
     ano_modelo: z.number().int().min(1950).max(2100).optional().nullable(),
     cambio: z.string().trim().max(40).optional(),
     combustivel: z.string().trim().max(40).optional(),
+    cor: z.string().trim().max(40).optional(),
     km_atual: z.number().int().min(0).optional().nullable(),
     km_compra: z.number().int().min(0).optional().nullable(),
     km_compra_nao_sabe: z.boolean().optional(),

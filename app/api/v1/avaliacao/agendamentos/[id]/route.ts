@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const SELECT =
-  "id, contact_id, lead_id, unit_id, consultant_user_id, attendant_user_id, scheduled_at, duration_minutes, client_email, vehicle_plate, vehicle_brand, vehicle_model, notes, status, evaluation_started_at, cancelled_at, evaluated_at, contacts(name, phone_number), avaliacao_unidades(name)";
+  "id, contact_id, lead_id, unit_id, consultant_user_id, attendant_user_id, scheduled_at, duration_minutes, client_email, vehicle_plate, vehicle_brand, vehicle_model, vehicle_year_manufacture, vehicle_year_model, vehicle_transmission, vehicle_fuel, vehicle_color, vehicle_km, vehicle_km_purchase, notes, status, evaluation_started_at, cancelled_at, evaluated_at, contacts(name, phone_number), avaliacao_unidades(name)";
 
 interface RouteCtx {
   params: Promise<{ id: string }>;

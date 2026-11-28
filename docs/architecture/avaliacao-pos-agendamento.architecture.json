@@ -110,7 +110,7 @@
     { "id": "e11", "from": "agenda", "to": "consulta-placa", "label": "Consultar placa" },
     { "id": "e12", "from": "assistente", "to": "consulta-placa", "label": "Consultar placa" },
     { "id": "e13", "from": "consulta-placa", "to": "apibrasil", "label": "POST credits" },
-    { "id": "e14", "from": "consulta-placa", "to": "agenda", "label": "marca/modelo" },
+    { "id": "e14", "from": "consulta-placa", "to": "agenda", "label": "marca/modelo/anos/câmbio/cor" },
     { "id": "e15", "from": "consulta-placa", "to": "assistente", "label": "veículo jsonb" }
   ]
 }

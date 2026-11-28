@@ -51,6 +51,13 @@ const agendamentoCorpoSchema = z.object({
   vehicle_plate: placaCampo,
   vehicle_brand: z.string().trim().max(80).optional(),
   vehicle_model: z.string().trim().max(80).optional(),
+  vehicle_year_manufacture: z.number().int().min(1950).max(2100).nullable().optional(),
+  vehicle_year_model: z.number().int().min(1950).max(2100).nullable().optional(),
+  vehicle_transmission: z.string().trim().max(40).optional(),
+  vehicle_fuel: z.string().trim().max(40).optional(),
+  vehicle_color: z.string().trim().max(40).optional(),
+  vehicle_km: z.number().int().min(0).nullable().optional(),
+  vehicle_km_purchase: z.number().int().min(0).nullable().optional(),
   notes: z.string().trim().max(4000).optional(),
   lead_id: z.string().uuid().optional(),
 });

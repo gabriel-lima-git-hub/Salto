@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const SELECT_LISTA =
-  "id, contact_id, lead_id, unit_id, consultant_user_id, attendant_user_id, scheduled_at, duration_minutes, client_email, vehicle_plate, vehicle_brand, vehicle_model, notes, status, evaluation_started_at, cancelled_at, evaluated_at, created_at, contacts(name, phone_number, email), avaliacao_unidades(name)";
+  "id, contact_id, lead_id, unit_id, consultant_user_id, attendant_user_id, scheduled_at, duration_minutes, client_email, vehicle_plate, vehicle_brand, vehicle_model, vehicle_year_manufacture, vehicle_year_model, vehicle_transmission, vehicle_fuel, vehicle_color, vehicle_km, vehicle_km_purchase, notes, status, evaluation_started_at, cancelled_at, evaluated_at, created_at, contacts(name, phone_number, email), avaliacao_unidades(name)";
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -151,6 +151,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     vehicle_plate: body.data.vehicle_plate ?? null,
     vehicle_brand: body.data.vehicle_brand ?? null,
     vehicle_model: body.data.vehicle_model ?? null,
+    vehicle_year_manufacture: body.data.vehicle_year_manufacture ?? null,
+    vehicle_year_model: body.data.vehicle_year_model ?? null,
+    vehicle_transmission: body.data.vehicle_transmission ?? null,
+    vehicle_fuel: body.data.vehicle_fuel ?? null,
+    vehicle_color: body.data.vehicle_color ?? null,
+    vehicle_km: body.data.vehicle_km ?? null,
+    vehicle_km_purchase: body.data.vehicle_km_purchase ?? null,
     notes: body.data.notes ?? null,
     status: "agendado" as const,
   };

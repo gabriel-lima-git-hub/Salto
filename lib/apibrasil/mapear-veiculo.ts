@@ -23,6 +23,7 @@ export type VeiculoConsultado = {
   ano_modelo?: number | null;
   cambio?: string;
   combustivel?: string;
+  cor?: string;
 };
 
 export const dataVeiculoApiSchema = z
@@ -36,6 +37,7 @@ export const dataVeiculoApiSchema = z
     anoModelo: z.union([z.string(), z.number()]).optional().nullable(),
     caixaCambio: z.string().optional().nullable(),
     combustivel: z.string().optional().nullable(),
+    corVeiculo: z.string().optional().nullable(),
   })
   .passthrough();
 
@@ -110,6 +112,7 @@ export function mapearVeiculoDaApiBrasil(
     ano_modelo: anoDe(data.anoModelo),
     ...(data.caixaCambio?.trim() ? { cambio: data.caixaCambio.trim() } : {}),
     ...(data.combustivel?.trim() ? { combustivel: data.combustivel.trim() } : {}),
+    ...(data.corVeiculo?.trim() ? { cor: data.corVeiculo.trim() } : {}),
   };
 }
 

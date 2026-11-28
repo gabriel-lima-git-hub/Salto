@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { moduloAvaliacaoNaoInstalado } from "@/lib/avaliacao/modulo";
+import {
+  SELECT_VEICULO_AGENDAMENTO,
+  veiculoFichaDoAgendamento,
+} from "@/lib/avaliacao/veiculo-do-agendamento";
 
 export type ResultadoCriarDaAgenda =
   | { ok: true; avaliacao_id: string; criada: boolean }
@@ -21,7 +25,7 @@ export async function garantirAvaliacaoDoAgendamento(
   const { data: ag, error: agErr } = await db
     .from("avaliacao_agendamentos")
     .select(
-      "id, organization_id, contact_id, unit_id, consultant_user_id, attendant_user_id, client_email, vehicle_plate, vehicle_brand, vehicle_model, evaluation_record_id, status",
+      `id, organization_id, contact_id, unit_id, consultant_user_id, attendant_user_id, client_email, ${SELECT_VEICULO_AGENDAMENTO}, evaluation_record_id, status`,
     )
     .eq("id", params.agendamentoId)
     .eq("organization_id", params.organizationId)
@@ -69,11 +73,7 @@ export async function garantirAvaliacaoDoAgendamento(
       cliente_responsaveis: {
         email: ag.client_email ?? undefined,
       },
-      veiculo: {
-        placa: ag.vehicle_plate ?? undefined,
-        marca: ag.vehicle_brand ?? undefined,
-        modelo: ag.vehicle_model ?? undefined,
-      },
+      veiculo: veiculoFichaDoAgendamento(ag),
     })
     .select("id")
     .single();
