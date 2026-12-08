@@ -35,9 +35,17 @@ export const dataVeiculoApiSchema = z
     familia: z.string().optional().nullable(),
     anoFabricacao: z.union([z.string(), z.number()]).optional().nullable(),
     anoModelo: z.union([z.string(), z.number()]).optional().nullable(),
+    /** agregados-v2 (homologação e docs oficiais). */
     caixaCambio: z.string().optional().nullable(),
+    /** agregados-propria / variantes snake_case. */
+    transmissao_descricao: z.string().optional().nullable(),
+    transmissaoDescricao: z.string().optional().nullable(),
+    cambio: z.string().optional().nullable(),
+    tipoCambio: z.string().optional().nullable(),
+    tipo_cambio: z.string().optional().nullable(),
     combustivel: z.string().optional().nullable(),
     corVeiculo: z.string().optional().nullable(),
+    cor: z.string().optional().nullable(),
   })
   .passthrough();
 
@@ -58,6 +66,40 @@ function modeloCanonico(marca: string, modelo: string): string {
   const lista = modelosDaMarca(marca);
   const hit = lista.find((x) => x.toLowerCase() === modelo.toLowerCase());
   return hit ?? modelo;
+}
+
+function primeiroTexto(...candidatos: Array<string | null | undefined>): string | undefined {
+  for (const c of candidatos) {
+    const t = c?.trim();
+    if (t) return t;
+  }
+  return undefined;
+}
+
+/**
+ * Câmbio: a API Brasil muda o nome do campo conforme o `tipo` da consulta.
+ * agregados-v2 → `caixaCambio`; agregados-propria → `transmissao_descricao`;
+ * ficha técnica → `cambio`. Aceitamos todos para a integração não ficar muda.
+ */
+export function extrairCambio(
+  data: Pick<
+    z.infer<typeof dataVeiculoApiSchema>,
+    | "caixaCambio"
+    | "transmissao_descricao"
+    | "transmissaoDescricao"
+    | "cambio"
+    | "tipoCambio"
+    | "tipo_cambio"
+  >,
+): string | undefined {
+  return primeiroTexto(
+    data.caixaCambio,
+    data.transmissao_descricao,
+    data.transmissaoDescricao,
+    data.cambio,
+    data.tipoCambio,
+    data.tipo_cambio,
+  );
 }
 
 /**
@@ -102,6 +144,9 @@ export function mapearVeiculoDaApiBrasil(
   const marca = marcaCanonica(marcaBruta) ?? marcaBruta;
   const modelo = modeloBruto ? modeloCanonico(marca, modeloBruto) : "";
   const versao = extrairVersao(data.marcaModelo, modelo || modeloBruto, data.familia);
+  const cambio = extrairCambio(data);
+  const combustivel = primeiroTexto(data.combustivel);
+  const cor = primeiroTexto(data.corVeiculo, data.cor);
 
   return {
     placa: (data.placa ? normalizarPlaca(data.placa) : null) ?? placaNormalizada,
@@ -110,9 +155,9 @@ export function mapearVeiculoDaApiBrasil(
     ...(versao ? { versao } : {}),
     ano_fabricacao: anoDe(data.anoFabricacao),
     ano_modelo: anoDe(data.anoModelo),
-    ...(data.caixaCambio?.trim() ? { cambio: data.caixaCambio.trim() } : {}),
-    ...(data.combustivel?.trim() ? { combustivel: data.combustivel.trim() } : {}),
-    ...(data.corVeiculo?.trim() ? { cor: data.corVeiculo.trim() } : {}),
+    ...(cambio ? { cambio } : {}),
+    ...(combustivel ? { combustivel } : {}),
+    ...(cor ? { cor } : {}),
   };
 }
 

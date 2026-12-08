@@ -43,9 +43,15 @@ export const MINIMO_DE_FOTOS = 5;
 export const BUCKET_AVALIACAO_FOTOS = "avaliacao-fotos";
 export const TAMANHO_MAXIMO_FOTO_AVALIACAO = 5 * 1024 * 1024;
 
-const jsonObj = z.record(z.string(), z.unknown()).default({});
+/**
+ * Blocos jsonb da ficha. No Zod 4, `.default({})` em schema aninhado sob
+ * `.optional()` **ainda injeta** `{}` quando a chave falta no PATCH — e o
+ * `.update()` sobrescreve a coluna inteira (apaga placa/marca/câmbio ao
+ * editar só o nome). Por isso o PATCH usa as variantes SEM default.
+ */
+const jsonObjCampos = z.record(z.string(), z.unknown());
 
-export const clienteResponsaveisSchema = z
+const clienteResponsaveisCampos = z
   .object({
     whatsapp: z.string().trim().max(32).optional(),
     nome: z.string().trim().max(200).optional(),
@@ -55,10 +61,11 @@ export const clienteResponsaveisSchema = z
       .optional()
       .nullable(),
   })
-  .passthrough()
-  .default({});
+  .passthrough();
 
-export const veiculoSchema = z
+export const clienteResponsaveisSchema = clienteResponsaveisCampos.default({});
+
+const veiculoCampos = z
   .object({
     placa: z.string().trim().max(16).optional(),
     marca: z.string().trim().max(80).optional(),
@@ -75,10 +82,11 @@ export const veiculoSchema = z
     debitos: z.string().trim().max(2000).optional(),
     financiamento: z.string().trim().max(2000).optional(),
   })
-  .passthrough()
-  .default({});
+  .passthrough();
 
-export const historicoSchema = z
+export const veiculoSchema = veiculoCampos.default({});
+
+const historicoCampos = z
   .object({
     leilao: z
       .enum(["sem_historico", "pequena_monta", "media_monta", "financeira"])
@@ -86,18 +94,20 @@ export const historicoSchema = z
       .nullable(),
     observacoes: z.string().trim().max(4000).optional(),
   })
-  .passthrough()
-  .default({});
+  .passthrough();
 
-export const estruturaSchema = z
+export const historicoSchema = historicoCampos.default({});
+
+const estruturaCampos = z
   .object({
     laudo: z.enum(["aprovado", "apontamentos", "reprovado"]).optional().nullable(),
     observacoes: z.string().trim().max(4000).optional(),
   })
-  .passthrough()
-  .default({});
+  .passthrough();
 
-export const negocioSchema = z
+export const estruturaSchema = estruturaCampos.default({});
+
+const negocioCampos = z
   .object({
     valor_fipe_cents: z.number().int().min(0).optional().nullable(),
     valor_pretendido_cents: z.number().int().min(0).optional().nullable(),
@@ -105,8 +115,56 @@ export const negocioSchema = z
     quitacao_cents: z.number().int().min(0).optional().nullable(),
     gastos: z.array(z.object({ descricao: z.string().max(200), valor_cents: z.number().int().min(0) })).optional(),
   })
-  .passthrough()
-  .default({});
+  .passthrough();
+
+export const negocioSchema = negocioCampos.default({});
+
+/** Colunas jsonb da ficha que o PATCH mescla com o que já está gravado. */
+export const BLOCOS_JSON_FICHA = [
+  "cliente_responsaveis",
+  "veiculo",
+  "historico",
+  "estrutura",
+  "opcionais",
+  "condicao_geral",
+  "dinamica",
+  "negocio",
+] as const;
+
+export type BlocoJsonFicha = (typeof BLOCOS_JSON_FICHA)[number];
+
+/**
+ * Mescla superficial de um bloco jsonb: chaves do patch ganham; as demais
+ * do atual permanecem. Assim um PATCH parcial de `veiculo` (só km) não apaga
+ * placa/câmbio, e um `{}` injetado por engano também não limpa a coluna.
+ */
+export function mesclarBlocoJsonb(
+  atual: unknown,
+  patch: unknown,
+): Record<string, unknown> {
+  const base =
+    atual && typeof atual === "object" && !Array.isArray(atual)
+      ? (atual as Record<string, unknown>)
+      : {};
+  const novo =
+    patch && typeof patch === "object" && !Array.isArray(patch)
+      ? (patch as Record<string, unknown>)
+      : {};
+  return { ...base, ...novo };
+}
+
+/** Aplica `mesclarBlocoJsonb` a cada bloco presente no patch. */
+export function aplicarPatchFicha(
+  atual: Partial<Record<BlocoJsonFicha, unknown>>,
+  patch: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...patch };
+  for (const chave of BLOCOS_JSON_FICHA) {
+    if (!(chave in patch)) continue;
+    out[chave] = mesclarBlocoJsonb(atual[chave], patch[chave]);
+  }
+  return out;
+}
 
 export const criarAvaliacaoSchema = z
   .object({
@@ -141,14 +199,15 @@ export const atualizarAvaliacaoSchema = z
     consultant_user_id: z.string().uuid().nullable().optional(),
     attendant_user_id: z.string().uuid().nullable().optional(),
     unit_id: z.string().uuid().optional(),
-    cliente_responsaveis: clienteResponsaveisSchema.optional(),
-    veiculo: veiculoSchema.optional(),
-    historico: historicoSchema.optional(),
-    estrutura: estruturaSchema.optional(),
-    opcionais: jsonObj.optional(),
-    condicao_geral: jsonObj.optional(),
-    dinamica: jsonObj.optional(),
-    negocio: negocioSchema.optional(),
+    // Sem `.default({})` — ver comentário em BLOCOS_JSON_FICHA.
+    cliente_responsaveis: clienteResponsaveisCampos.optional(),
+    veiculo: veiculoCampos.optional(),
+    historico: historicoCampos.optional(),
+    estrutura: estruturaCampos.optional(),
+    opcionais: jsonObjCampos.optional(),
+    condicao_geral: jsonObjCampos.optional(),
+    dinamica: jsonObjCampos.optional(),
+    negocio: negocioCampos.optional(),
     /** `null` reabre a ficha (Retomar). */
     concluida_at: z.null().optional(),
     status_laudo: z.enum(STATUS_LAUDO).optional(),

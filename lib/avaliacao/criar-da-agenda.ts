@@ -10,6 +10,11 @@ export type ResultadoCriarDaAgenda =
   | { ok: true; avaliacao_id: string; criada: boolean }
   | { ok: false; code: "not_found" | "module_not_installed" | "conflict" | "internal_error"; message: string };
 
+function embedUm<T>(v: T | T[] | null | undefined): T | null {
+  if (!v) return null;
+  return Array.isArray(v) ? (v[0] ?? null) : v;
+}
+
 /**
  * Garante uma linha em `avaliacao_avaliacoes` ligada ao agendamento e grava
  * `evaluation_record_id`. Idempotente: se o ponteiro já existe, devolve-o.
@@ -25,7 +30,7 @@ export async function garantirAvaliacaoDoAgendamento(
   const { data: ag, error: agErr } = await db
     .from("avaliacao_agendamentos")
     .select(
-      `id, organization_id, contact_id, unit_id, consultant_user_id, attendant_user_id, client_email, ${SELECT_VEICULO_AGENDAMENTO}, evaluation_record_id, status`,
+      `id, organization_id, contact_id, unit_id, consultant_user_id, attendant_user_id, client_email, ${SELECT_VEICULO_AGENDAMENTO}, evaluation_record_id, status, contacts(name, phone_number)`,
     )
     .eq("id", params.agendamentoId)
     .eq("organization_id", params.organizationId)
@@ -59,6 +64,16 @@ export async function garantirAvaliacaoDoAgendamento(
     return { ok: true, avaliacao_id: existente.id as string, criada: false };
   }
 
+  const contato = embedUm(
+    ag.contacts as
+      | { name?: string | null; phone_number?: string | null }
+      | { name?: string | null; phone_number?: string | null }[]
+      | null
+      | undefined,
+  );
+  const nome = contato?.name?.trim() || undefined;
+  const whatsapp = contato?.phone_number?.trim() || undefined;
+
   const { data: criada, error: insErr } = await db
     .from("avaliacao_avaliacoes")
     .insert({
@@ -71,7 +86,9 @@ export async function garantirAvaliacaoDoAgendamento(
       tipo: "propria",
       status_laudo: "incompleta",
       cliente_responsaveis: {
-        email: ag.client_email ?? undefined,
+        ...(nome ? { nome } : {}),
+        ...(whatsapp ? { whatsapp } : {}),
+        ...(ag.client_email ? { email: ag.client_email } : {}),
       },
       veiculo: veiculoFichaDoAgendamento(ag),
     })
