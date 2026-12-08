@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createApiBrasilVeiculoClient } from "./consulta-veiculo";
-import { extrairVersao, mapearVeiculoDaApiBrasil, normalizarPlaca } from "./mapear-veiculo";
+import {
+  extrairCambio,
+  extrairVersao,
+  mapearVeiculoDaApiBrasil,
+  normalizarPlaca,
+} from "./mapear-veiculo";
 
 const PAYLOAD_EXEMPLO = {
   anoFabricacao: "2019",
@@ -53,6 +58,33 @@ describe("extrairVersao / mapearVeiculoDaApiBrasil", () => {
 
   it("sem marca nem modelo → null", () => {
     expect(mapearVeiculoDaApiBrasil({}, "ABC1234")).toBeNull();
+  });
+
+  it("câmbio aceita aliases quando caixaCambio vem vazio", () => {
+    expect(extrairCambio({ transmissao_descricao: "MANUAL 5 MARCHAS" })).toBe(
+      "MANUAL 5 MARCHAS",
+    );
+    expect(extrairCambio({ cambio: "Automático" })).toBe("Automático");
+    expect(
+      mapearVeiculoDaApiBrasil(
+        {
+          marca: "VW",
+          modelo: "GOL",
+          transmissao_descricao: "MANUAL 5 MARCHAS",
+          cor: "PRATA",
+        },
+        "ABC1234",
+      ),
+    ).toMatchObject({ cambio: "MANUAL 5 MARCHAS", cor: "PRATA" });
+  });
+
+  it("caixaCambio tem prioridade sobre aliases", () => {
+    expect(
+      extrairCambio({
+        caixaCambio: "Automatica",
+        transmissao_descricao: "MANUAL 5 MARCHAS",
+      }),
+    ).toBe("Automatica");
   });
 });
 

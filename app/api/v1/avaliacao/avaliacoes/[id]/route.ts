@@ -5,7 +5,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { atualizarAvaliacaoSchema } from "@/lib/avaliacao/ficha";
+import {
+  aplicarPatchFicha,
+  atualizarAvaliacaoSchema,
+  type BlocoJsonFicha,
+} from "@/lib/avaliacao/ficha";
 import { MODULO_AVALIACAO_NAO_INSTALADO, moduloAvaliacaoNaoInstalado } from "@/lib/avaliacao/modulo";
 import { moduloLigado } from "@/lib/instalacao/modulos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -69,15 +73,22 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const supabase = await createClient();
   const { data: atual } = await supabase
     .from("avaliacao_avaliacoes")
-    .select("id, concluida_at")
+    .select(
+      "id, concluida_at, cliente_responsaveis, veiculo, historico, estrutura, opcionais, condicao_geral, dinamica, negocio",
+    )
     .eq("id", id)
     .eq("organization_id", authz.org.orgId)
     .maybeSingle();
   if (!atual) return fail("not_found", "Avaliação não encontrada.", 404, { requestId });
 
+  const patch = aplicarPatchFicha(
+    atual as Partial<Record<BlocoJsonFicha, unknown>>,
+    body.data as Record<string, unknown>,
+  );
+
   const { data, error } = await supabase
     .from("avaliacao_avaliacoes")
-    .update({ ...body.data, updated_at: new Date().toISOString() })
+    .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", id)
     .eq("organization_id", authz.org.orgId)
     .select(SELECT)

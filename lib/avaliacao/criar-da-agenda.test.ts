@@ -102,6 +102,7 @@ describe("garantirAvaliacaoDoAgendamento", () => {
             vehicle_km_purchase: 10000,
             evaluation_record_id: null,
             status: "confirmado",
+            contacts: { name: "Maria Silva", phone_number: "11999998888" },
           },
           error: null,
         });
@@ -122,6 +123,11 @@ describe("garantirAvaliacaoDoAgendamento", () => {
                 unit_id: "u-1",
                 attendant_user_id: "user-1",
                 status_laudo: "incompleta",
+                cliente_responsaveis: expect.objectContaining({
+                  nome: "Maria Silva",
+                  whatsapp: "11999998888",
+                  email: "a@b.com",
+                }),
                 veiculo: expect.objectContaining({
                   placa: "ABC1D23",
                   marca: "Fiat",
