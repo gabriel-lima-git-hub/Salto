@@ -223,6 +223,19 @@ describe("a parte 4 do e2e fala com os serviços que ela sobe", () => {
     );
   });
 
+  it("o WAHA do CI recebe WAHA_NOWEB_WA_VERSION (senão J1.5 fica em STARTING sem QR)", () => {
+    // waha#2191: NOWEB com revisão defasada não gera QR. O passo busca a
+    // revisão atual e passa ao contêiner — sem isto o vps-fresh-onboarding
+    // J1.5 fica em "Preparando o código…" até o timeout.
+    const passo = passoInteiro(NOME_DO_PASSO_DOS_SERVICOS);
+    expect(passo, "falta o script que busca a revisão do WhatsApp Web").toMatch(
+      /node scripts\/fetch-wa-version\.js/,
+    );
+    expect(passo, "o docker run do WAHA não repassa WAHA_NOWEB_WA_VERSION").toMatch(
+      /docker run[^\n]*(\\\n[^\n]*)*-e WAHA_NOWEB_WA_VERSION/,
+    );
+  });
+
   it("o serverless-redis-http do CI é a MESMA imagem do docker-compose.prod.yml", () => {
     const doCompose = compose.match(/image:\s*(hiett\/serverless-redis-http\S*)/)?.[1];
     const doCi = passoInteiro(NOME_DO_PASSO_DOS_SERVICOS).match(

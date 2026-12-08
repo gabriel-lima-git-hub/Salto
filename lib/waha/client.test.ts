@@ -467,4 +467,16 @@ describe("sessões: conflito conhecido só converge com identidade e pós-condi�
     });
   });
 
+  it("startExistingSession espera STARTING virar SCAN_QR_CODE antes de devolver", async () => {
+    await receive(
+      [start, read(session("STARTING")), read(session("SCAN_QR_CODE"))],
+      async (c) => {
+        await expect(c.startExistingSession(name)).resolves.toMatchObject({
+          name,
+          status: "SCAN_QR_CODE",
+        });
+      },
+    );
+  });
+
 });

@@ -187,6 +187,11 @@ services:
       # fazia cair no default WEBJS, engine com browser que trava/corrompe a sessão
       # quando o WhatsApp Web atualiza; NOWEB é websocket direto, estável e leve).
       WHATSAPP_DEFAULT_ENGINE: ${WHATSAPP_DEFAULT_ENGINE:-NOWEB}
+      # NOWEB anuncia versão pinada do WhatsApp Web. Quando a revisão sobe,
+      # a sessão fica em STARTING sem gerar QR (waha#2191). Preencha com
+      # `node scripts/fetch-wa-version.js` (ex.: 2.3000.1024590123). Vazio =
+      # versão embutida na imagem. Desde WAHA 2026.7.2.
+      WAHA_NOWEB_WA_VERSION: ${WAHA_NOWEB_WA_VERSION:-}
       WAHA_DASHBOARD_ENABLED: "false"    # nunca expor o dashboard num template público
       # Sem isto o container volta e as sessões ficam STOPPED: o número continua
       # pareado em /app/.sessions, mas nada entra nem sai até alguém clicar

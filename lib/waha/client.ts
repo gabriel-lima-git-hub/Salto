@@ -389,9 +389,34 @@ export class WahaClient {
     if (!res.ok && !(res.status === 422 && knownSessionConflict(await res.json().catch(() => null), res.status, "start", name))) {
       throw new WahaSessionError("start", res.status);
     }
-    const session = await this.sessionAfter(name, "start", res.status);
+    let session = await this.sessionAfter(name, "start", res.status);
     if (!session || !["STARTING", "SCAN_QR_CODE", "WORKING"].includes(session.status) || !(await this.compatibleSession(session))) {
       throw new WahaSessionError("start", res.status);
+    }
+    // STARTING é transitório: o QR (SCAN_QR_CODE) ou o pareamento (WORKING)
+    // chegam em segundos. Devolver STARTING na hora faz a tela ficar em
+    // "Preparando o código…" até o próximo poll — e, com versão do WhatsApp
+    // Web defasada (waha#2191), esse estado nunca sai. Espera curta e
+    // limitada; se continuar STARTING, devolve assim mesmo (a UI/poll resolve).
+    if (session.status === "STARTING") {
+      const TETO_DE_ESPERA_MS = 10_000;
+      const PASSO_MS = 2_000;
+      const inicio = Date.now();
+      while (Date.now() - inicio < TETO_DE_ESPERA_MS) {
+        await new Promise((r) => setTimeout(r, PASSO_MS));
+        let atual: WahaSessionSnapshot | null = null;
+        try {
+          atual = await this.sessionAfter(name, "start", res.status);
+        } catch {
+          break;
+        }
+        if (!atual) break;
+        session = atual;
+        if (session.status !== "STARTING") break;
+      }
+      if (!["STARTING", "SCAN_QR_CODE", "WORKING"].includes(session.status) || !(await this.compatibleSession(session))) {
+        throw new WahaSessionError("start", res.status);
+      }
     }
     return session;
   }

@@ -43,5 +43,11 @@ describe("WAHA engine config (self-host)", () => {
         /WHATSAPP_RESTART_ALL_SESSIONS:\s*"(\$\{WHATSAPP_RESTART_ALL_SESSIONS:-True\}|True)"/,
       );
     });
+
+    it(`${file}: aceita WAHA_NOWEB_WA_VERSION (revisão do WhatsApp Web / waha#2191)`, () => {
+      // Sem a variável, NOWEB fica preso em STARTING quando a revisão sobe.
+      // Vazio no .env = versão embutida; preenchido = a do `fetch-wa-version.js`.
+      expect(content).toMatch(/WAHA_NOWEB_WA_VERSION:\s*\$\{WAHA_NOWEB_WA_VERSION:-\}/);
+    });
   }
 });
