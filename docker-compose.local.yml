@@ -111,6 +111,9 @@ services:
       # Nome EXATO da doc do WAHA (events#hmac-authentication): sem o _KEY ele ignora.
       WHATSAPP_HOOK_HMAC_KEY: ${WAHA_HMAC_SECRET}
       WHATSAPP_DEFAULT_ENGINE: NOWEB
+      # Versão do WhatsApp Web para NOWEB (waha#2191). Vazio = embutida.
+      # Gerar: node scripts/fetch-wa-version.js
+      WAHA_NOWEB_WA_VERSION: ${WAHA_NOWEB_WA_VERSION:-}
       WAHA_DASHBOARD_ENABLED: "true"
       WHATSAPP_RESTART_ALL_SESSIONS: "True"
     extra_hosts:

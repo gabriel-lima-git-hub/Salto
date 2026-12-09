@@ -1532,8 +1532,23 @@ jobs:
             -e SRH_MODE=env -e SRH_TOKEN=e2e-token-nao-e-segredo \
             -e SRH_CONNECTION_STRING=redis://redis:6379 "$SRH_IMAGE"
 
+          # NOWEB anuncia versão pinada do WhatsApp Web. Quando a revisão do
+          # WhatsApp sobe, a sessão fica em STARTING sem gerar QR (waha#2191;
+          # medido no e2e-parte 4: J1.5 preso em "Preparando o código…" 60s).
+          # `WAHA_NOWEB_WA_VERSION` existe desde 2026.7.2 (o pin deste job).
+          # Falha do fetch = contêiner sobe sem a variável (versão embutida).
+          WAHA_NOWEB_WA_VERSION="$(node scripts/fetch-wa-version.js || true)"
+          export WAHA_NOWEB_WA_VERSION
+          if [ -n "${WAHA_NOWEB_WA_VERSION}" ]; then
+            echo "WAHA_NOWEB_WA_VERSION=${WAHA_NOWEB_WA_VERSION}"
+          else
+            echo "::warning::não deu para buscar a versão do WhatsApp Web — o WAHA usa a embutida"
+          fi
+
           docker run -d --name waha -p 3000:3000 \
-            -e WHATSAPP_HOOK_URL -e WAHA_NO_API_KEY -e WHATSAPP_DEFAULT_ENGINE "$WAHA_IMAGE"
+            -e WHATSAPP_HOOK_URL -e WAHA_NO_API_KEY -e WHATSAPP_DEFAULT_ENGINE \
+            -e WAHA_NOWEB_WA_VERSION \
+            "$WAHA_IMAGE"
 
           docker ps --format '{{.Names}} {{.Image}} {{.Status}} {{.Ports}}'
 
@@ -2198,6 +2213,12 @@ jobs:
           AUTH_RATE_LIMIT_LOGIN_IP: "1000"
           # ver o comentário do passo de build: vazio NÃO desliga.
           SENTRY_DSN: "off"
+
+      - name: Logs do WAHA quando a parte 4 falha
+        if: failure() && matrix.parte == 4
+        run: |
+          docker ps -a --filter name=waha --format '{{.Names}} {{.Status}} {{.Ports}}' || true
+          docker logs --tail 120 waha 2>&1 || true
 
       - uses: actions/upload-artifact@v7
         if: failure()
