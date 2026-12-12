@@ -23,6 +23,16 @@ import {
 } from "@/lib/avaliacao/ficha";
 
 type Foto = { id: string; storage_path: string; sort_order: number; url?: string | null };
+type BlocoFicha =
+  | "veiculo"
+  | "cliente_responsaveis"
+  | "historico"
+  | "estrutura"
+  | "opcionais"
+  | "condicao_geral"
+  | "dinamica"
+  | "negocio";
+type RascunhoFicha = Partial<Record<BlocoFicha, Record<string, unknown>>>;
 
 export function AssistenteAvaliacaoClient({ id }: { id: string }) {
   const t = useT();
@@ -37,6 +47,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
   );
   const [etapa, setEtapa] = useState<EtapaAvaliacao>("veiculo");
   const [fotos, setFotos] = useState<Foto[]>([]);
+  const [rascunho, setRascunho] = useState<RascunhoFicha>({});
   /** Liberados só quando a consulta de placa não devolve o veículo. */
   const [dadosVeiculoLiberados, setDadosVeiculoLiberados] = useState(false);
   const concluida = !!data?.concluida_at;
@@ -64,20 +75,63 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
     return <p className="p-6 text-sm text-muted-foreground">{t("Carregando…")}</p>;
   }
 
-  const veiculo = (data.veiculo ?? {}) as Record<string, unknown>;
-  const cliente = (data.cliente_responsaveis ?? {}) as Record<string, unknown>;
-  const historico = (data.historico ?? {}) as Record<string, unknown>;
-  const estrutura = (data.estrutura ?? {}) as Record<string, unknown>;
-  const negocio = (data.negocio ?? {}) as Record<string, unknown>;
+  const veiculo = {
+    ...((data.veiculo ?? {}) as Record<string, unknown>),
+    ...(rascunho.veiculo ?? {}),
+  };
+  const cliente = {
+    ...((data.cliente_responsaveis ?? {}) as Record<string, unknown>),
+    ...(rascunho.cliente_responsaveis ?? {}),
+  };
+  const historico = {
+    ...((data.historico ?? {}) as Record<string, unknown>),
+    ...(rascunho.historico ?? {}),
+  };
+  const estrutura = {
+    ...((data.estrutura ?? {}) as Record<string, unknown>),
+    ...(rascunho.estrutura ?? {}),
+  };
+  const negocio = {
+    ...((data.negocio ?? {}) as Record<string, unknown>),
+    ...(rascunho.negocio ?? {}),
+  };
   const laudo = (data.status_laudo as StatusLaudo) || "incompleta";
   // Dados da placa ficam travados até a consulta retornar (sucesso preenche;
   // falha libera). Km é sempre do avaliador.
   const camposDaPlacaTravados = !concluida && !dadosVeiculoLiberados;
 
+  function alterarBloco(bloco: BlocoFicha, campos: Record<string, unknown>) {
+    setRascunho((prev) => ({
+      ...prev,
+      [bloco]: { ...(prev[bloco] ?? {}), ...campos },
+    }));
+  }
+
   async function persist(patch: Record<string, unknown>) {
     await salvar.mutateAsync(patch);
     toast.success(t("Salvo."));
     await refetch();
+  }
+
+  async function salvarRascunho(): Promise<boolean> {
+    if (Object.keys(rascunho).length === 0) return true;
+    const pendente = rascunho;
+    try {
+      await salvar.mutateAsync(pendente);
+      setRascunho({});
+      toast.success(t("Salvo."));
+      await refetch();
+      return true;
+    } catch {
+      toast.error(t("Não foi possível salvar as alterações."));
+      return false;
+    }
+  }
+
+  async function trocarEtapa(proxima: EtapaAvaliacao) {
+    if (proxima === etapa) return;
+    await salvarRascunho();
+    setEtapa(proxima);
   }
 
   async function uploadFoto(file: File) {
@@ -115,8 +169,9 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
         <div className="flex flex-wrap gap-2">
           {!concluida && (
             <Button
-              disabled={concluir.isPending || fotos.length < MINIMO_DE_FOTOS}
+              disabled={concluir.isPending || salvar.isPending || fotos.length < MINIMO_DE_FOTOS}
               onClick={async () => {
+                if (!(await salvarRascunho())) return;
                 await concluir.mutateAsync("aprovado");
                 toast.success(t("Avaliação concluída."));
                 await refetch();
@@ -154,7 +209,8 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
           <button
             key={e}
             type="button"
-            onClick={() => setEtapa(e)}
+            disabled={salvar.isPending}
+            onClick={() => void trocarEtapa(e)}
             className={`rounded-md px-3 py-1.5 text-xs ${
               etapa === e ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted"
             }`}
@@ -171,17 +227,13 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Nome")}
               value={String(cliente.nome ?? "")}
               disabled={concluida}
-              onChange={(v) =>
-                void persist({ cliente_responsaveis: { ...cliente, nome: v } })
-              }
+              onChange={(v) => alterarBloco("cliente_responsaveis", { nome: v })}
             />
             <Campo
               label={t("WhatsApp")}
               value={String(cliente.whatsapp ?? "")}
               disabled={concluida}
-              onChange={(v) =>
-                void persist({ cliente_responsaveis: { ...cliente, whatsapp: v } })
-              }
+              onChange={(v) => alterarBloco("cliente_responsaveis", { whatsapp: v })}
             />
             <CampoPlacaComConsulta
               value={String(veiculo.placa ?? "")}
@@ -191,30 +243,23 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               rotuloBotao={
                 consultaPlaca.isPending ? t("Consultando…") : t("Consultar placa")
               }
-              onChangePlaca={(placa) => void persist({ veiculo: { ...veiculo, placa } })}
+              onChangePlaca={(placa) => alterarBloco("veiculo", { placa })}
               onConsultar={(placa) => {
                 consultaPlaca.mutate(placa, {
                   onSuccess: (v) => {
                     setDadosVeiculoLiberados(false);
-                    void salvar
-                      .mutateAsync({
-                        veiculo: {
-                          ...veiculo,
-                          placa: v.placa,
-                          marca: v.marca,
-                          modelo: v.modelo,
-                          ...(v.versao ? { versao: v.versao } : {}),
-                          ano_fabricacao: v.ano_fabricacao ?? null,
-                          ano_modelo: v.ano_modelo ?? null,
-                          ...(v.cambio ? { cambio: v.cambio } : {}),
-                          ...(v.combustivel ? { combustivel: v.combustivel } : {}),
-                          ...(v.cor ? { cor: v.cor } : {}),
-                        },
-                      })
-                      .then(async () => {
-                        toast.success(t("Dados do veículo preenchidos pela placa."));
-                        await refetch();
-                      });
+                    alterarBloco("veiculo", {
+                      placa: v.placa,
+                      marca: v.marca,
+                      modelo: v.modelo,
+                      ...(v.versao ? { versao: v.versao } : {}),
+                      ano_fabricacao: v.ano_fabricacao ?? null,
+                      ano_modelo: v.ano_modelo ?? null,
+                      ...(v.cambio ? { cambio: v.cambio } : {}),
+                      ...(v.combustivel ? { combustivel: v.combustivel } : {}),
+                      ...(v.cor ? { cor: v.cor } : {}),
+                    });
+                    toast.success(t("Dados do veículo preenchidos pela placa."));
                   },
                   onError: (err) => {
                     if (!liberarMarcaModeloAposConsulta(err)) return;
@@ -232,30 +277,27 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Marca")}
               value={String(veiculo.marca ?? "")}
               disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, marca: v } })}
+              onChange={(v) => alterarBloco("veiculo", { marca: v })}
             />
             <Campo
               label={t("Modelo")}
               value={String(veiculo.modelo ?? "")}
               disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, modelo: v } })}
+              onChange={(v) => alterarBloco("veiculo", { modelo: v })}
             />
             <Campo
               label={t("Versão")}
               value={String(veiculo.versao ?? "")}
               disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, versao: v } })}
+              onChange={(v) => alterarBloco("veiculo", { versao: v })}
             />
             <Campo
               label={t("Ano de fabricação")}
               value={veiculo.ano_fabricacao != null ? String(veiculo.ano_fabricacao) : ""}
               disabled={concluida || camposDaPlacaTravados}
               onChange={(v) =>
-                void persist({
-                  veiculo: {
-                    ...veiculo,
-                    ano_fabricacao: v.trim() ? Number(v) : null,
-                  },
+                alterarBloco("veiculo", {
+                  ano_fabricacao: v.trim() ? Number(v) : null,
                 })
               }
             />
@@ -264,8 +306,8 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               value={veiculo.ano_modelo != null ? String(veiculo.ano_modelo) : ""}
               disabled={concluida || camposDaPlacaTravados}
               onChange={(v) =>
-                void persist({
-                  veiculo: { ...veiculo, ano_modelo: v.trim() ? Number(v) : null },
+                alterarBloco("veiculo", {
+                  ano_modelo: v.trim() ? Number(v) : null,
                 })
               }
             />
@@ -273,28 +315,26 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Câmbio")}
               value={String(veiculo.cambio ?? "")}
               disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, cambio: v } })}
+              onChange={(v) => alterarBloco("veiculo", { cambio: v })}
             />
             <Campo
               label={t("Combustível")}
               value={String(veiculo.combustivel ?? "")}
               disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, combustivel: v } })}
+              onChange={(v) => alterarBloco("veiculo", { combustivel: v })}
             />
             <Campo
               label={t("Cor do veículo")}
               value={String(veiculo.cor ?? "")}
               disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, cor: v } })}
+              onChange={(v) => alterarBloco("veiculo", { cor: v })}
             />
             <Campo
               label={t("Quilometragem")}
               value={veiculo.km_atual != null ? String(veiculo.km_atual) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  veiculo: { ...veiculo, km_atual: v ? Number(v) : null },
-                })
+                alterarBloco("veiculo", { km_atual: v ? Number(v) : null })
               }
             />
             <Campo
@@ -302,9 +342,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               value={veiculo.km_compra != null ? String(veiculo.km_compra) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  veiculo: { ...veiculo, km_compra: v ? Number(v) : null },
-                })
+                alterarBloco("veiculo", { km_compra: v ? Number(v) : null })
               }
             />
           </>
@@ -365,9 +403,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
                 disabled={concluida}
                 value={String(historico.leilao ?? "")}
                 onChange={(e) =>
-                  void persist({
-                    historico: { ...historico, leilao: e.target.value || null },
-                  })
+                  alterarBloco("historico", { leilao: e.target.value || null })
                 }
               >
                 <option value="">{t("Selecione")}</option>
@@ -381,7 +417,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Observações")}
               value={String(historico.observacoes ?? "")}
               disabled={concluida}
-              onChange={(v) => void persist({ historico: { ...historico, observacoes: v } })}
+              onChange={(v) => alterarBloco("historico", { observacoes: v })}
             />
           </>
         )}
@@ -395,9 +431,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
                 disabled={concluida}
                 value={String(estrutura.laudo ?? "")}
                 onChange={(e) =>
-                  void persist({
-                    estrutura: { ...estrutura, laudo: e.target.value || null },
-                  })
+                  alterarBloco("estrutura", { laudo: e.target.value || null })
                 }
               >
                 <option value="">{t("Selecione")}</option>
@@ -410,7 +444,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Observações da estrutura")}
               value={String(estrutura.observacoes ?? "")}
               disabled={concluida}
-              onChange={(v) => void persist({ estrutura: { ...estrutura, observacoes: v } })}
+              onChange={(v) => alterarBloco("estrutura", { observacoes: v })}
             />
           </>
         )}
@@ -418,16 +452,12 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
         {(etapa === "opcionais" || etapa === "condicao_geral" || etapa === "dinamica") && (
           <Campo
             label={t("Observações")}
-            value={String((data[etapa] as Record<string, unknown> | undefined)?.observacoes ?? "")}
+            value={String(
+              ((rascunho[etapa] ??
+                (data[etapa] as Record<string, unknown> | undefined))?.observacoes ?? ""),
+            )}
             disabled={concluida}
-            onChange={(v) =>
-              void persist({
-                [etapa]: {
-                  ...((data[etapa] as Record<string, unknown>) ?? {}),
-                  observacoes: v,
-                },
-              })
-            }
+            onChange={(v) => alterarBloco(etapa, { observacoes: v })}
           />
         )}
 
@@ -440,9 +470,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               }
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, valor_fipe_cents: v ? Number(v) : null },
-                })
+                alterarBloco("negocio", { valor_fipe_cents: v ? Number(v) : null })
               }
             />
             <Campo
@@ -454,8 +482,8 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               }
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, valor_pretendido_cents: v ? Number(v) : null },
+                alterarBloco("negocio", {
+                  valor_pretendido_cents: v ? Number(v) : null,
                 })
               }
             />
@@ -464,9 +492,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               value={negocio.debitos_cents != null ? String(negocio.debitos_cents) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, debitos_cents: v ? Number(v) : null },
-                })
+                alterarBloco("negocio", { debitos_cents: v ? Number(v) : null })
               }
             />
             <Campo
@@ -474,9 +500,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               value={negocio.quitacao_cents != null ? String(negocio.quitacao_cents) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, quitacao_cents: v ? Number(v) : null },
-                })
+                alterarBloco("negocio", { quitacao_cents: v ? Number(v) : null })
               }
             />
           </>
@@ -497,18 +521,13 @@ function Campo({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
-  const [local, setLocal] = useState(value);
-  useEffect(() => setLocal(value), [value]);
   return (
     <label className="block space-y-1 text-sm">
       <span>{label}</span>
       <Input
-        value={local}
+        value={value}
         disabled={disabled}
-        onChange={(e) => setLocal(e.target.value)}
-        onBlur={() => {
-          if (local !== value) onChange(local);
-        }}
+        onChange={(e) => onChange(e.target.value)}
       />
     </label>
   );
@@ -531,30 +550,22 @@ function CampoPlacaComConsulta({
   onChangePlaca: (placa: string) => void;
   onConsultar: (placa: string) => void;
 }) {
-  const [local, setLocal] = useState(value);
-  useEffect(() => setLocal(value), [value]);
   return (
     <div className="space-y-1 text-sm">
       <span>{rotuloPlaca}</span>
       <div className="flex gap-2">
         <Input
-          value={local}
+          value={value}
           disabled={disabled}
           className="flex-1 uppercase"
-          onChange={(e) => setLocal(e.target.value.toUpperCase())}
-          onBlur={() => {
-            if (local !== value) onChangePlaca(local);
-          }}
+          onChange={(e) => onChangePlaca(e.target.value.toUpperCase())}
         />
         {!disabled && (
           <Button
             type="button"
             variant="outline"
-            disabled={!local.trim() || consultando}
-            onClick={() => {
-              if (local !== value) onChangePlaca(local);
-              onConsultar(local);
-            }}
+            disabled={!value.trim() || consultando}
+            onClick={() => onConsultar(value)}
           >
             {rotuloBotao}
           </Button>
