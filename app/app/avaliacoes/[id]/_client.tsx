@@ -50,9 +50,12 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
   /** Overlay local: o que o usuário digitou sempre vence o que veio do servidor. */
   const [rascunho, setRascunho] = useState<RascunhoFicha>({});
   const rascunhoRef = useRef(rascunho);
-  rascunhoRef.current = rascunho;
   const [avisoConsultaPlaca, setAvisoConsultaPlaca] = useState<"ok" | "manual" | null>(null);
   const concluida = !!data?.concluida_at;
+
+  useEffect(() => {
+    rascunhoRef.current = rascunho;
+  }, [rascunho]);
 
   useEffect(() => {
     if (!(etapas as readonly string[]).includes(etapa)) setEtapa(etapas[0]!);
