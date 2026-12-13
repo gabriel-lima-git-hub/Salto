@@ -15761,6 +15761,9 @@ export const DICIONARIO: Traducoes = {
   "Os dados do veículo são preenchidos pela consulta da placa.": {
     es: "Los datos del vehículo se rellenan con la consulta de la placa.",
   },
+  "Você pode editar os dados do veículo. A consulta da placa preenche automaticamente quando disponível.": {
+    es: "Puedes editar los datos del vehículo. La consulta de la placa los rellena automáticamente cuando está disponible.",
+  },
   "A consulta não devolveu o veículo. Informe marca e modelo.": {
     es: "La consulta no devolvió el vehículo. Indica la marca y el modelo.",
   },

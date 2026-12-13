@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,16 @@ import {
 } from "@/lib/avaliacao/ficha";
 
 type Foto = { id: string; storage_path: string; sort_order: number; url?: string | null };
+type BlocoFicha =
+  | "veiculo"
+  | "cliente_responsaveis"
+  | "historico"
+  | "estrutura"
+  | "opcionais"
+  | "condicao_geral"
+  | "dinamica"
+  | "negocio";
+type RascunhoFicha = Partial<Record<BlocoFicha, Record<string, unknown>>>;
 
 export function AssistenteAvaliacaoClient({ id }: { id: string }) {
   const t = useT();
@@ -37,9 +47,15 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
   );
   const [etapa, setEtapa] = useState<EtapaAvaliacao>("veiculo");
   const [fotos, setFotos] = useState<Foto[]>([]);
-  /** Liberados só quando a consulta de placa não devolve o veículo. */
-  const [dadosVeiculoLiberados, setDadosVeiculoLiberados] = useState(false);
+  /** Overlay local: o que o usuário digitou sempre vence o que veio do servidor. */
+  const [rascunho, setRascunho] = useState<RascunhoFicha>({});
+  const rascunhoRef = useRef(rascunho);
+  const [avisoConsultaPlaca, setAvisoConsultaPlaca] = useState<"ok" | "manual" | null>(null);
   const concluida = !!data?.concluida_at;
+
+  useEffect(() => {
+    rascunhoRef.current = rascunho;
+  }, [rascunho]);
 
   useEffect(() => {
     if (!(etapas as readonly string[]).includes(etapa)) setEtapa(etapas[0]!);
@@ -64,20 +80,55 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
     return <p className="p-6 text-sm text-muted-foreground">{t("Carregando…")}</p>;
   }
 
-  const veiculo = (data.veiculo ?? {}) as Record<string, unknown>;
-  const cliente = (data.cliente_responsaveis ?? {}) as Record<string, unknown>;
-  const historico = (data.historico ?? {}) as Record<string, unknown>;
-  const estrutura = (data.estrutura ?? {}) as Record<string, unknown>;
-  const negocio = (data.negocio ?? {}) as Record<string, unknown>;
+  const veiculo = {
+    ...((data.veiculo ?? {}) as Record<string, unknown>),
+    ...(rascunho.veiculo ?? {}),
+  };
+  const cliente = {
+    ...((data.cliente_responsaveis ?? {}) as Record<string, unknown>),
+    ...(rascunho.cliente_responsaveis ?? {}),
+  };
+  const historico = {
+    ...((data.historico ?? {}) as Record<string, unknown>),
+    ...(rascunho.historico ?? {}),
+  };
+  const estrutura = {
+    ...((data.estrutura ?? {}) as Record<string, unknown>),
+    ...(rascunho.estrutura ?? {}),
+  };
+  const negocio = {
+    ...((data.negocio ?? {}) as Record<string, unknown>),
+    ...(rascunho.negocio ?? {}),
+  };
   const laudo = (data.status_laudo as StatusLaudo) || "incompleta";
-  // Dados da placa ficam travados até a consulta retornar (sucesso preenche;
-  // falha libera). Km é sempre do avaliador.
-  const camposDaPlacaTravados = !concluida && !dadosVeiculoLiberados;
 
-  async function persist(patch: Record<string, unknown>) {
-    await salvar.mutateAsync(patch);
-    toast.success(t("Salvo."));
-    await refetch();
+  function alterarBloco(bloco: BlocoFicha, campos: Record<string, unknown>) {
+    setRascunho((prev) => {
+      const proximo = {
+        ...prev,
+        [bloco]: { ...(prev[bloco] ?? {}), ...campos },
+      };
+      rascunhoRef.current = proximo;
+      return proximo;
+    });
+  }
+
+  /** PATCH em segundo plano: sem toast de "Salvo." e sem limpar o rascunho da tela. */
+  async function sincronizarSilencioso(): Promise<boolean> {
+    const pendente = rascunhoRef.current;
+    if (Object.keys(pendente).length === 0) return true;
+    try {
+      await salvar.mutateAsync(pendente);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function trocarEtapa(proxima: EtapaAvaliacao) {
+    if (proxima === etapa) return;
+    void sincronizarSilencioso();
+    setEtapa(proxima);
   }
 
   async function uploadFoto(file: File) {
@@ -117,6 +168,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
             <Button
               disabled={concluir.isPending || fotos.length < MINIMO_DE_FOTOS}
               onClick={async () => {
+                if (!(await sincronizarSilencioso())) return;
                 await concluir.mutateAsync("aprovado");
                 toast.success(t("Avaliação concluída."));
                 await refetch();
@@ -129,8 +181,9 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
             <Button
               variant="outline"
               onClick={async () => {
-                await persist({ concluida_at: null, status_laudo: "incompleta" });
+                await salvar.mutateAsync({ concluida_at: null, status_laudo: "incompleta" });
                 toast.success(t("Avaliação reaberta para edição."));
+                await refetch();
               }}
             >
               {t("Retomar")}
@@ -154,7 +207,7 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
           <button
             key={e}
             type="button"
-            onClick={() => setEtapa(e)}
+            onClick={() => void trocarEtapa(e)}
             className={`rounded-md px-3 py-1.5 text-xs ${
               etapa === e ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted"
             }`}
@@ -171,17 +224,15 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Nome")}
               value={String(cliente.nome ?? "")}
               disabled={concluida}
-              onChange={(v) =>
-                void persist({ cliente_responsaveis: { ...cliente, nome: v } })
-              }
+              onChange={(v) => alterarBloco("cliente_responsaveis", { nome: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("WhatsApp")}
               value={String(cliente.whatsapp ?? "")}
               disabled={concluida}
-              onChange={(v) =>
-                void persist({ cliente_responsaveis: { ...cliente, whatsapp: v } })
-              }
+              onChange={(v) => alterarBloco("cliente_responsaveis", { whatsapp: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <CampoPlacaComConsulta
               value={String(veiculo.placa ?? "")}
@@ -191,121 +242,118 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               rotuloBotao={
                 consultaPlaca.isPending ? t("Consultando…") : t("Consultar placa")
               }
-              onChangePlaca={(placa) => void persist({ veiculo: { ...veiculo, placa } })}
+              onChangePlaca={(placa) => alterarBloco("veiculo", { placa })}
+              onBlurCommit={() => void sincronizarSilencioso()}
               onConsultar={(placa) => {
                 consultaPlaca.mutate(placa, {
                   onSuccess: (v) => {
-                    setDadosVeiculoLiberados(false);
-                    void salvar
-                      .mutateAsync({
-                        veiculo: {
-                          ...veiculo,
-                          placa: v.placa,
-                          marca: v.marca,
-                          modelo: v.modelo,
-                          ...(v.versao ? { versao: v.versao } : {}),
-                          ano_fabricacao: v.ano_fabricacao ?? null,
-                          ano_modelo: v.ano_modelo ?? null,
-                          ...(v.cambio ? { cambio: v.cambio } : {}),
-                          ...(v.combustivel ? { combustivel: v.combustivel } : {}),
-                          ...(v.cor ? { cor: v.cor } : {}),
-                        },
-                      })
-                      .then(async () => {
-                        toast.success(t("Dados do veículo preenchidos pela placa."));
-                        await refetch();
-                      });
+                    setAvisoConsultaPlaca("ok");
+                    alterarBloco("veiculo", {
+                      placa: v.placa,
+                      marca: v.marca,
+                      modelo: v.modelo,
+                      ...(v.versao ? { versao: v.versao } : {}),
+                      ano_fabricacao: v.ano_fabricacao ?? null,
+                      ano_modelo: v.ano_modelo ?? null,
+                      ...(v.cambio ? { cambio: v.cambio } : {}),
+                      ...(v.combustivel ? { combustivel: v.combustivel } : {}),
+                      ...(v.cor ? { cor: v.cor } : {}),
+                    });
+                    void sincronizarSilencioso();
                   },
                   onError: (err) => {
                     if (!liberarMarcaModeloAposConsulta(err)) return;
-                    setDadosVeiculoLiberados(true);
+                    setAvisoConsultaPlaca("manual");
                   },
                 });
               }}
             />
             <p className="text-xs text-muted-foreground">
-              {dadosVeiculoLiberados
+              {avisoConsultaPlaca === "manual"
                 ? t("A consulta não devolveu o veículo. Informe os dados manualmente.")
-                : t("Os dados do veículo são preenchidos pela consulta da placa.")}
+                : t("Você pode editar os dados do veículo. A consulta da placa preenche automaticamente quando disponível.")}
             </p>
             <Campo
               label={t("Marca")}
               value={String(veiculo.marca ?? "")}
-              disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, marca: v } })}
+              disabled={concluida}
+              onChange={(v) => alterarBloco("veiculo", { marca: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Modelo")}
               value={String(veiculo.modelo ?? "")}
-              disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, modelo: v } })}
+              disabled={concluida}
+              onChange={(v) => alterarBloco("veiculo", { modelo: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Versão")}
               value={String(veiculo.versao ?? "")}
-              disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, versao: v } })}
+              disabled={concluida}
+              onChange={(v) => alterarBloco("veiculo", { versao: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Ano de fabricação")}
               value={veiculo.ano_fabricacao != null ? String(veiculo.ano_fabricacao) : ""}
-              disabled={concluida || camposDaPlacaTravados}
+              disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  veiculo: {
-                    ...veiculo,
-                    ano_fabricacao: v.trim() ? Number(v) : null,
-                  },
+                alterarBloco("veiculo", {
+                  ano_fabricacao: v.trim() ? Number(v) : null,
                 })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Ano do modelo")}
               value={veiculo.ano_modelo != null ? String(veiculo.ano_modelo) : ""}
-              disabled={concluida || camposDaPlacaTravados}
+              disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  veiculo: { ...veiculo, ano_modelo: v.trim() ? Number(v) : null },
+                alterarBloco("veiculo", {
+                  ano_modelo: v.trim() ? Number(v) : null,
                 })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Câmbio")}
               value={String(veiculo.cambio ?? "")}
-              disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, cambio: v } })}
+              disabled={concluida}
+              onChange={(v) => alterarBloco("veiculo", { cambio: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Combustível")}
               value={String(veiculo.combustivel ?? "")}
-              disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, combustivel: v } })}
+              disabled={concluida}
+              onChange={(v) => alterarBloco("veiculo", { combustivel: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Cor do veículo")}
               value={String(veiculo.cor ?? "")}
-              disabled={concluida || camposDaPlacaTravados}
-              onChange={(v) => void persist({ veiculo: { ...veiculo, cor: v } })}
+              disabled={concluida}
+              onChange={(v) => alterarBloco("veiculo", { cor: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Quilometragem")}
               value={veiculo.km_atual != null ? String(veiculo.km_atual) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  veiculo: { ...veiculo, km_atual: v ? Number(v) : null },
-                })
+                alterarBloco("veiculo", { km_atual: v ? Number(v) : null })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Comprou com (km)")}
               value={veiculo.km_compra != null ? String(veiculo.km_compra) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  veiculo: { ...veiculo, km_compra: v ? Number(v) : null },
-                })
+                alterarBloco("veiculo", { km_compra: v ? Number(v) : null })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
           </>
         )}
@@ -364,11 +412,10 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
                 className="h-10 w-full rounded-md border bg-background px-3"
                 disabled={concluida}
                 value={String(historico.leilao ?? "")}
-                onChange={(e) =>
-                  void persist({
-                    historico: { ...historico, leilao: e.target.value || null },
-                  })
-                }
+                onChange={(e) => {
+                  alterarBloco("historico", { leilao: e.target.value || null });
+                  void sincronizarSilencioso();
+                }}
               >
                 <option value="">{t("Selecione")}</option>
                 <option value="sem_historico">{t("Sem histórico")}</option>
@@ -381,7 +428,8 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Observações")}
               value={String(historico.observacoes ?? "")}
               disabled={concluida}
-              onChange={(v) => void persist({ historico: { ...historico, observacoes: v } })}
+              onChange={(v) => alterarBloco("historico", { observacoes: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
           </>
         )}
@@ -394,11 +442,10 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
                 className="h-10 w-full rounded-md border bg-background px-3"
                 disabled={concluida}
                 value={String(estrutura.laudo ?? "")}
-                onChange={(e) =>
-                  void persist({
-                    estrutura: { ...estrutura, laudo: e.target.value || null },
-                  })
-                }
+                onChange={(e) => {
+                  alterarBloco("estrutura", { laudo: e.target.value || null });
+                  void sincronizarSilencioso();
+                }}
               >
                 <option value="">{t("Selecione")}</option>
                 <option value="aprovado">{t("Aprovado")}</option>
@@ -410,7 +457,8 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               label={t("Observações da estrutura")}
               value={String(estrutura.observacoes ?? "")}
               disabled={concluida}
-              onChange={(v) => void persist({ estrutura: { ...estrutura, observacoes: v } })}
+              onChange={(v) => alterarBloco("estrutura", { observacoes: v })}
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
           </>
         )}
@@ -418,16 +466,15 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
         {(etapa === "opcionais" || etapa === "condicao_geral" || etapa === "dinamica") && (
           <Campo
             label={t("Observações")}
-            value={String((data[etapa] as Record<string, unknown> | undefined)?.observacoes ?? "")}
+            value={String(
+              {
+                ...((data[etapa] as Record<string, unknown> | undefined) ?? {}),
+                ...(rascunho[etapa] ?? {}),
+              }.observacoes ?? "",
+            )}
             disabled={concluida}
-            onChange={(v) =>
-              void persist({
-                [etapa]: {
-                  ...((data[etapa] as Record<string, unknown>) ?? {}),
-                  observacoes: v,
-                },
-              })
-            }
+            onChange={(v) => alterarBloco(etapa, { observacoes: v })}
+            onBlurCommit={() => void sincronizarSilencioso()}
           />
         )}
 
@@ -440,10 +487,9 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               }
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, valor_fipe_cents: v ? Number(v) : null },
-                })
+                alterarBloco("negocio", { valor_fipe_cents: v ? Number(v) : null })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Valor pretendido (centavos)")}
@@ -454,30 +500,29 @@ export function AssistenteAvaliacaoClient({ id }: { id: string }) {
               }
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, valor_pretendido_cents: v ? Number(v) : null },
+                alterarBloco("negocio", {
+                  valor_pretendido_cents: v ? Number(v) : null,
                 })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Débitos (centavos)")}
               value={negocio.debitos_cents != null ? String(negocio.debitos_cents) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, debitos_cents: v ? Number(v) : null },
-                })
+                alterarBloco("negocio", { debitos_cents: v ? Number(v) : null })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
             <Campo
               label={t("Quitação (centavos)")}
               value={negocio.quitacao_cents != null ? String(negocio.quitacao_cents) : ""}
               disabled={concluida}
               onChange={(v) =>
-                void persist({
-                  negocio: { ...negocio, quitacao_cents: v ? Number(v) : null },
-                })
+                alterarBloco("negocio", { quitacao_cents: v ? Number(v) : null })
               }
+              onBlurCommit={() => void sincronizarSilencioso()}
             />
           </>
         )}
@@ -490,11 +535,13 @@ function Campo({
   label,
   value,
   onChange,
+  onBlurCommit,
   disabled,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  onBlurCommit?: () => void;
   disabled?: boolean;
 }) {
   const [local, setLocal] = useState(value);
@@ -505,10 +552,12 @@ function Campo({
       <Input
         value={local}
         disabled={disabled}
-        onChange={(e) => setLocal(e.target.value)}
-        onBlur={() => {
-          if (local !== value) onChange(local);
+        onChange={(e) => {
+          const v = e.target.value;
+          setLocal(v);
+          onChange(v);
         }}
+        onBlur={() => onBlurCommit?.()}
       />
     </label>
   );
@@ -521,6 +570,7 @@ function CampoPlacaComConsulta({
   rotuloPlaca,
   rotuloBotao,
   onChangePlaca,
+  onBlurCommit,
   onConsultar,
 }: {
   value: string;
@@ -529,6 +579,7 @@ function CampoPlacaComConsulta({
   rotuloPlaca: string;
   rotuloBotao: string;
   onChangePlaca: (placa: string) => void;
+  onBlurCommit?: () => void;
   onConsultar: (placa: string) => void;
 }) {
   const [local, setLocal] = useState(value);
@@ -541,20 +592,19 @@ function CampoPlacaComConsulta({
           value={local}
           disabled={disabled}
           className="flex-1 uppercase"
-          onChange={(e) => setLocal(e.target.value.toUpperCase())}
-          onBlur={() => {
-            if (local !== value) onChangePlaca(local);
+          onChange={(e) => {
+            const v = e.target.value.toUpperCase();
+            setLocal(v);
+            onChangePlaca(v);
           }}
+          onBlur={() => onBlurCommit?.()}
         />
         {!disabled && (
           <Button
             type="button"
             variant="outline"
             disabled={!local.trim() || consultando}
-            onClick={() => {
-              if (local !== value) onChangePlaca(local);
-              onConsultar(local);
-            }}
+            onClick={() => onConsultar(local)}
           >
             {rotuloBotao}
           </Button>
