@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "diagram_type": "fluxo",
+  "meta": {
+    "titulo": "Webhook da Underchat: do evento assinado ao registro na tela",
+    "pergunta": "Como um evento da Underchat entra, onde fica guardado e onde a equipe vê e configura?",
+    "resumo": "A Underchat posta no endereço com token. A rota confere o HMAC, grava um registro por id de evento e a aba Underchat em Webhooks lista o que chegou. O gestor cria o endereço e cola o segredo na mesma aba. Esta etapa não cria contato nem lead."
+  },
+  "lanes": [
+    { "id": "entrada", "label": "O que chega da Underchat" },
+    { "id": "entendimento", "label": "Como o CRM confere" },
+    { "id": "dados", "label": "Onde fica guardado" },
+    { "id": "humano", "label": "O que a equipe vê e faz" }
+  ],
+  "mainPath": ["underchat", "rota", "hmac", "evento", "aba"],
+  "nodes": [
+    {
+      "id": "underchat",
+      "lane": "entrada",
+      "col": 1,
+      "type": "external",
+      "label": "Underchat",
+      "sublabel": "POST JSON assinado com HMAC-SHA256"
+    },
+    {
+      "id": "rota",
+      "lane": "entendimento",
+      "col": 1,
+      "type": "route",
+      "label": "POST /api/v1/webhooks/underchat/[token]",
+      "sublabel": "a organização vem do token do path, nunca do corpo"
+    },
+    {
+      "id": "hmac",
+      "lane": "entendimento",
+      "col": 2,
+      "type": "lib",
+      "label": "lib/underchat/assinatura.ts",
+      "sublabel": "HMAC de timestamp.corpo; fail-closed"
+    },
+    {
+      "id": "endereco",
+      "lane": "dados",
+      "col": 1,
+      "type": "table",
+      "label": "underchat_webhook_endpoints",
+      "sublabel": "path_token e segredo cifrado, um por organização"
+    },
+    {
+      "id": "evento",
+      "lane": "dados",
+      "col": 2,
+      "type": "table",
+      "label": "underchat_webhook_events",
+      "sublabel": "um registro por event_id; reentrega não duplica"
+    },
+    {
+      "id": "arquivo",
+      "lane": "dados",
+      "col": 3,
+      "type": "table",
+      "label": "webhook_events_log",
+      "sublabel": "arquivo cru com provider underchat"
+    },
+    {
+      "id": "aba",
+      "lane": "humano",
+      "col": 1,
+      "type": "frontend",
+      "label": "Webhooks › Underchat",
+      "sublabel": "URL, segredo, pausa e lista dos eventos"
+    },
+    {
+      "id": "api-config",
+      "lane": "humano",
+      "col": 2,
+      "type": "route",
+      "label": "GET/POST/PATCH /api/v1/underchat/webhook-endpoint",
+      "sublabel": "manager cria o endereço e grava o segredo"
+    }
+  ],
+  "edges": [
+    { "id": "e1", "from": "underchat", "to": "rota", "label": "POST com X-Underchat-Signature" },
+    { "id": "e2", "from": "rota", "to": "hmac", "label": "confere timestamp e corpo bruto" },
+    { "id": "e3", "from": "hmac", "to": "rota", "label": "aceita ou recusa" },
+    { "id": "e4", "from": "rota", "to": "endereco", "label": "resolve o tenant pelo path_token" },
+    { "id": "e5", "from": "endereco", "to": "rota", "label": "devolve org e segredo cifrado" },
+    { "id": "e6", "from": "rota", "to": "evento", "label": "grava o registro; 23505 vira 200" },
+    { "id": "e7", "from": "rota", "to": "arquivo", "label": "grava o corpo cru, inclusive recusa HMAC" },
+    { "id": "e8", "from": "evento", "to": "aba", "label": "lista os últimos 50" },
+    { "id": "e9", "from": "aba", "to": "api-config", "label": "cria endereço, cola segredo, pausa" },
+    { "id": "e10", "from": "api-config", "to": "endereco", "label": "grava path_token e secret_encrypted" },
+    { "id": "e11", "from": "arquivo", "to": "aba", "label": "falha de assinatura fica no arquivo; a lista de eventos só mostra o que passou" },
+    { "id": "e12", "from": "hmac", "to": "arquivo", "label": "recusa HMAC ainda deixa rastro no arquivo" }
+  ]
+}
