@@ -5568,6 +5568,39 @@ export const DICIONARIO: Traducoes = {
   "Receba contatos de fora (landing pages, formulários) e crie automações que agem sozinhas.": {
     es: "Recibe contactos de afuera (landing pages, formularios) y crea automatizaciones que actúan solas.",
   },
+  "Receba contatos de fora (landing pages, formulários), eventos da Underchat e crie automações que agem sozinhas.": {
+    es: "Recibe contactos de afuera (landing pages, formularios), eventos de Underchat y crea automatizaciones que actúan solas.",
+  },
+  Underchat: { es: "Underchat" },
+  "Receber eventos da Underchat": { es: "Recibir eventos de Underchat" },
+  "Crie o endereço aqui e copie a URL.": { es: "Crea la dirección aquí y copia la URL." },
+  "Cole a URL no webhook de saída da Underchat e copie o segredo que aparece uma vez.": {
+    es: "Pega la URL en el webhook de salida de Underchat y copia el secreto que aparece una sola vez.",
+  },
+  "Cole o segredo abaixo. Só então o teste assinado da Underchat passa.": {
+    es: "Pega el secreto abajo. Solo entonces pasa la prueba firmada de Underchat.",
+  },
+  "Ative o webhook na Underchat. Cada evento vira um registro nesta lista.": {
+    es: "Activa el webhook en Underchat. Cada evento se convierte en un registro de esta lista.",
+  },
+  "Criar endereço": { es: "Crear dirección" },
+  "Endereço para colar na Underchat": { es: "Dirección para pegar en Underchat" },
+  "Segredo já guardado. Cole de novo só para trocar.": {
+    es: "Secreto ya guardado. Pégalo de nuevo solo para cambiarlo.",
+  },
+  "Segredo da Underchat (aparece uma vez lá)": { es: "Secreto de Underchat (aparece una sola vez allí)" },
+  "Guardar segredo": { es: "Guardar secreto" },
+  "Segredo guardado.": { es: "Secreto guardado." },
+  "Pausar recebimento": { es: "Pausar recepción" },
+  "Retomar recebimento": { es: "Reanudar recepción" },
+  "Eventos recebidos": { es: "Eventos recibidos" },
+  "Nenhum evento ainda. Depois do teste assinado, o registro aparece aqui.": {
+    es: "Ningún evento todavía. Después de la prueba firmada, el registro aparece aquí.",
+  },
+  "Id do evento": { es: "Id del evento" },
+  "Crie o endereço antes de configurar o segredo.": {
+    es: "Crea la dirección antes de configurar el secreto.",
+  },
   "Receber dados": { es: "Recibir datos" },
   "Leads recebidos": { es: "Leads recibidos" },
   Automações: { es: "Automatizaciones" },

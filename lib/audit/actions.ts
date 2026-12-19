@@ -1146,6 +1146,12 @@ export const AUDIT_ACTIONS = [
   // dedicada `PATCH /contacts/[id]/carteira` (#2591) — a escrita é do servidor,
   // então o audit é a única trilha de quem mudou o dono.
   "contact.carteira_changed",
+  // Receptor do webhook de saída da Underchat (migration 0680): o gestor cria
+  // o endereço e grava o segredo; a rota pública grava o evento ou recusa HMAC.
+  "underchat.endpoint_created",
+  "underchat.secret_saved",
+  "underchat.endpoint_updated",
+  "underchat.event_received",
 ] as const;
 
 /** Um código de auditoria. Derivado de `AUDIT_ACTIONS` — não redigite a lista. */

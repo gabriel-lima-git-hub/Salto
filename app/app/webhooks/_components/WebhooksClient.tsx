@@ -6,10 +6,17 @@ import { SourcesTab } from "./SourcesTab";
 import { RulesTab } from "./RulesTab";
 import { ActivityTab } from "./ActivityTab";
 import { CapturasTab } from "./CapturasTab";
+import { UnderchatTab } from "./UnderchatTab";
 import { useT } from "@/hooks/i18n/useT";
 
 /** As abas que um link pode abrir direto (`/app/webhooks?aba=automacoes`, a volta do designer). */
-const ABAS = { receber: "sources", leads: "capturas", automacoes: "rules", atividade: "activity" } as const;
+const ABAS = {
+  receber: "sources",
+  leads: "capturas",
+  underchat: "underchat",
+  automacoes: "rules",
+  atividade: "activity",
+} as const;
 export type AbaDosWebhooks = keyof typeof ABAS;
 
 export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) {
@@ -25,15 +32,12 @@ export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) 
   );
 
   if (!mounted) {
-    // Mesma altura do TabsList (h-9) e largura MEDIDA da tablist — zero layout
-    // shift. 432px é a medida com QUATRO abas (`getBoundingClientRect` em
-    // 1440px, aba "Leads recebidos" incluída); eram 306px com três, e um
-    // skeleton estreito demais faz a página saltar no primeiro paint.
-    // Ao acrescentar ou renomear aba, MEDIR de novo — este número não se
-    // estima a olho.
+    // Mesma altura do TabsList (h-9). A largura anterior (432px) era a medida
+    // com QUATRO abas. A quinta ("Underchat") ainda não foi medida com
+    // getBoundingClientRect — w-full evita o salto de um skeleton curto.
     return (
       <div className="flex-1">
-        <Skeleton className="h-9 w-[432px]" />
+        <Skeleton className="h-9 w-full max-w-3xl" />
       </div>
     );
   }
@@ -43,11 +47,13 @@ export function WebhooksClient({ abaInicial }: { abaInicial?: AbaDosWebhooks }) 
       <TabsList>
         <TabsTrigger value="sources">{t("Receber dados")}</TabsTrigger>
         <TabsTrigger value="capturas">{t("Leads recebidos")}</TabsTrigger>
+        <TabsTrigger value="underchat">{t("Underchat")}</TabsTrigger>
         <TabsTrigger value="rules">{t("Automações")}</TabsTrigger>
         <TabsTrigger value="activity">{t("Atividade")}</TabsTrigger>
       </TabsList>
       <TabsContent value="sources"><SourcesTab /></TabsContent>
       <TabsContent value="capturas"><CapturasTab /></TabsContent>
+      <TabsContent value="underchat"><UnderchatTab /></TabsContent>
       <TabsContent value="rules"><RulesTab /></TabsContent>
       <TabsContent value="activity"><ActivityTab /></TabsContent>
     </Tabs>

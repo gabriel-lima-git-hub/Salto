@@ -9572,6 +9572,101 @@ export type Database = {
           },
         ]
       }
+      underchat_webhook_endpoints: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          last_received_at: string | null
+          organization_id: string
+          path_token: string
+          secret_encrypted: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_received_at?: string | null
+          organization_id: string
+          path_token: string
+          secret_encrypted?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          last_received_at?: string | null
+          organization_id?: string
+          path_token?: string
+          secret_encrypted?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "underchat_webhook_endpoints_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      underchat_webhook_events: {
+        Row: {
+          attempt: number | null
+          delivery_id: string | null
+          endpoint_id: string
+          event_id: string
+          event_type: string
+          id: string
+          occurred_at: string | null
+          organization_id: string
+          payload: Json
+          received_at: string
+        }
+        Insert: {
+          attempt?: number | null
+          delivery_id?: string | null
+          endpoint_id: string
+          event_id: string
+          event_type: string
+          id?: string
+          occurred_at?: string | null
+          organization_id: string
+          payload: Json
+          received_at?: string
+        }
+        Update: {
+          attempt?: number | null
+          delivery_id?: string | null
+          endpoint_id?: string
+          event_id?: string
+          event_type?: string
+          id?: string
+          occurred_at?: string | null
+          organization_id?: string
+          payload?: Json
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "underchat_webhook_events_endpoint_id_fkey"
+            columns: ["endpoint_id"]
+            isOneToOne: false
+            referencedRelation: "underchat_webhook_endpoints"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "underchat_webhook_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_organizations: {
         Row: {
           interface_settings: Json
