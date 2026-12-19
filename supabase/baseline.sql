@@ -56140,8 +56140,7 @@ create index if not exists underchat_webhook_events_org_received_idx
 alter table public.underchat_webhook_endpoints enable row level security;
 alter table public.underchat_webhook_events enable row level security;
 
-drop policy if exists tenant_isolation_underchat_webhook_endpoints_select
-  on public.underchat_webhook_endpoints;
+drop policy if exists tenant_isolation_underchat_webhook_endpoints_select on public.underchat_webhook_endpoints;
 create policy tenant_isolation_underchat_webhook_endpoints_select
   on public.underchat_webhook_endpoints
   for select using (
@@ -56149,8 +56148,7 @@ create policy tenant_isolation_underchat_webhook_endpoints_select
     or public.fn_is_platform_admin()
   );
 
-drop policy if exists tenant_isolation_underchat_webhook_events_select
-  on public.underchat_webhook_events;
+drop policy if exists tenant_isolation_underchat_webhook_events_select on public.underchat_webhook_events;
 create policy tenant_isolation_underchat_webhook_events_select
   on public.underchat_webhook_events
   for select using (

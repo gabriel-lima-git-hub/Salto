@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useT } from "@/hooks/i18n/useT";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   useCreateUnderchatEndpoint,
   usePatchUnderchatEndpoint,
@@ -53,12 +54,9 @@ export function UnderchatTab() {
 
   async function copiarUrl() {
     if (!endpoint) return;
-    try {
-      await navigator.clipboard.writeText(urlDoEndpoint(endpoint.path_token));
-      toast.success(t("Copiado."));
-    } catch {
-      toast.error(t("Não foi possível copiar. Selecione e copie manualmente."));
-    }
+    const ok = await copyToClipboard(urlDoEndpoint(endpoint.path_token));
+    if (ok) toast.success(t("Copiado."));
+    else toast.error(t("Não foi possível copiar. Selecione e copie manualmente."));
   }
 
   if (endpointQ.isLoading) {
