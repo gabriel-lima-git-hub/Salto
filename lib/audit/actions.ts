@@ -1147,7 +1147,8 @@ export const AUDIT_ACTIONS = [
   // então o audit é a única trilha de quem mudou o dono.
   "contact.carteira_changed",
   // Receptor do webhook de saída da Underchat (migration 0680): o gestor cria
-  // o endereço e grava o segredo; a rota pública grava o evento ou recusa HMAC.
+  // o endereço e grava o segredo; a rota pública grava o evento, cria o contato
+  // quando há telefone, ou recusa HMAC.
   "underchat.endpoint_created",
   "underchat.secret_saved",
   "underchat.endpoint_updated",

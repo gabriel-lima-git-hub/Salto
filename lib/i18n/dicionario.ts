@@ -5583,6 +5583,9 @@ export const DICIONARIO: Traducoes = {
   "Ative o webhook na Underchat. Cada evento vira um registro nesta lista.": {
     es: "Activa el webhook en Underchat. Cada evento se convierte en un registro de esta lista.",
   },
+  "Quando o evento traz telefone, o contato entra ou é reencontrado em Contatos.": {
+    es: "Cuando el evento trae teléfono, el contacto entra o se reencuentra en Contactos.",
+  },
   "Criar endereço": { es: "Crear dirección" },
   "Endereço para colar na Underchat": { es: "Dirección para pegar en Underchat" },
   "Segredo já guardado. Cole de novo só para trocar.": {
@@ -8623,6 +8626,7 @@ export const DICIONARIO: Traducoes = {
   "edição bloqueada.": { es: "edición bloqueada." },
   "Visão geral": { es: "Resumen" },
   "Última atividade": { es: "Última actividad" },
+  "Data de criação": { es: "Fecha de creación" },
   "Direito ao esquecimento (LGPD)": { es: "Derecho al olvido (LGPD)" },
   "A anonimização é irreversível. Use somente após confirmação formal do titular ou ordem judicial.": {
     es: "La anonimización es irreversible. Úsala solo si el titular la confirmó formalmente o si hay una orden judicial.",

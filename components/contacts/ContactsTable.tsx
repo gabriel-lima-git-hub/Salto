@@ -211,6 +211,13 @@ export function ContactsTable({ contacts, orderBy, orderDir, onSort }: Props) {
             orderDir={orderDir}
             onSort={onSort}
           />
+          <SortableHead
+            label={t("Data de criação")}
+            column="created_at"
+            orderBy={orderBy}
+            orderDir={orderDir}
+            onSort={onSort}
+          />
           <TableHead>{t("Status")}</TableHead>
           <TableHead className="w-[88px]">
             <span className="sr-only">{t("Ações")}</span>
@@ -244,6 +251,9 @@ export function ContactsTable({ contacts, orderBy, orderDir, onSort }: Props) {
               {c.last_activity_at
                 ? formatUltimaAtividade(c.last_activity_at, localeDaData)
                 : "—"}
+            </TableCell>
+            <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
+              {format(new Date(c.created_at), "dd/MM/yyyy", { locale: localeDaData })}
             </TableCell>
             <TableCell>
               <div className="flex flex-wrap gap-1">
