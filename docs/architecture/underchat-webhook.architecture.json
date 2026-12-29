@@ -4,7 +4,7 @@
   "meta": {
     "titulo": "Webhook da Underchat: do evento assinado ao contato no CRM",
     "pergunta": "Como um evento da Underchat entra, onde fica guardado, quando vira contato e onde a equipe vê e configura?",
-    "resumo": "A Underchat posta no endereço com token. A rota confere o HMAC, grava um registro por id de evento e, quando o envelope traz telefone utilizável, cria ou reencontra o contato. A aba Underchat em Webhooks lista o que chegou e o nome do contato. Esta etapa não abre conversa nem lead."
+    "resumo": "A Underchat posta no endereço com token. A rota confere o HMAC, grava um registro por id de evento e, quando o envelope traz telefone utilizável, cria ou reencontra o contato. A aba Underchat em Webhooks lista o que chegou, mostra o nome do contato e abre o JSON gravado. O gestor cria o endereço e cola o segredo na mesma aba. Esta etapa não abre conversa nem lead."
   },
   "lanes": [
     { "id": "entrada", "label": "O que chega da Underchat" },
@@ -76,7 +76,7 @@
       "col": 1,
       "type": "frontend",
       "label": "Webhooks › Underchat",
-      "sublabel": "URL, segredo, pausa, lista dos eventos e nome do contato"
+      "sublabel": "URL, segredo, pausa, lista, nome do contato e JSON do evento"
     },
     {
       "id": "tela-contatos",
@@ -103,7 +103,7 @@
     { "id": "e5", "from": "endereco", "to": "rota", "label": "devolve org e segredo cifrado" },
     { "id": "e6", "from": "rota", "to": "evento", "label": "grava o registro; 23505 vira 200" },
     { "id": "e7", "from": "rota", "to": "arquivo", "label": "grava o corpo cru, inclusive recusa HMAC" },
-    { "id": "e8", "from": "evento", "to": "aba", "label": "lista os últimos 50" },
+    { "id": "e8", "from": "evento", "to": "aba", "label": "lista os últimos 50 e abre o JSON gravado" },
     { "id": "e9", "from": "aba", "to": "api-config", "label": "cria endereço, cola segredo, pausa" },
     { "id": "e10", "from": "api-config", "to": "endereco", "label": "grava path_token e secret_encrypted" },
     { "id": "e11", "from": "arquivo", "to": "aba", "label": "falha de assinatura fica no arquivo; a lista de eventos só mostra o que passou" },

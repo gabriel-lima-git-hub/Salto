@@ -27,8 +27,10 @@ import {
   usePatchUnderchatEndpoint,
   useUnderchatEndpoint,
   useUnderchatEvents,
+  type UnderchatEventRow,
 } from "@/hooks/underchat/useUnderchatWebhook";
 import { contatoDoEnvelopeUnderchat } from "@/lib/underchat/contato-do-evento";
+import { UnderchatEventDetail } from "./UnderchatEventDetail";
 
 function urlDoEndpoint(pathToken: string): string {
   const base =
@@ -49,6 +51,7 @@ export function UnderchatTab() {
   const criar = useCreateUnderchatEndpoint();
   const patch = usePatchUnderchatEndpoint();
   const [segredo, setSegredo] = React.useState("");
+  const [eventoAberto, setEventoAberto] = React.useState<UnderchatEventRow | null>(null);
 
   const endpoint = endpointQ.data?.data ?? null;
   const eventos = eventsQ.data?.data ?? [];
@@ -173,6 +176,7 @@ export function UnderchatTab() {
                   <TableHead>{t("Tipo")}</TableHead>
                   <TableHead>{t("Contato")}</TableHead>
                   <TableHead>{t("Id do evento")}</TableHead>
+                  <TableHead className="w-[1%]">{t("JSON")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -194,6 +198,16 @@ export function UnderchatTab() {
                         {contato ? (contato.name ?? contato.phone) : "—"}
                       </TableCell>
                       <TableCell className="font-mono text-xs">{ev.event_id}</TableCell>
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEventoAberto(ev)}
+                        >
+                          {t("Ver JSON")}
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -202,6 +216,12 @@ export function UnderchatTab() {
           )}
         </CardContent>
       </Card>
+      <UnderchatEventDetail
+        evento={eventoAberto}
+        onOpenChange={(aberto) => {
+          if (!aberto) setEventoAberto(null);
+        }}
+      />
     </div>
   );
 }
