@@ -2,9 +2,9 @@
   "schema_version": 1,
   "diagram_type": "fluxo",
   "meta": {
-    "titulo": "Webhook da Underchat: do evento assinado ao registro na tela",
-    "pergunta": "Como um evento da Underchat entra, onde fica guardado e onde a equipe vê e configura?",
-    "resumo": "A Underchat posta no endereço com token. A rota confere o HMAC, grava um registro por id de evento e a aba Underchat em Webhooks lista o que chegou e abre o JSON gravado. O gestor cria o endereço e cola o segredo na mesma aba. Esta etapa não cria contato nem lead."
+    "titulo": "Webhook da Underchat: do evento assinado ao contato no CRM",
+    "pergunta": "Como um evento da Underchat entra, onde fica guardado, quando vira contato e onde a equipe vê e configura?",
+    "resumo": "A Underchat posta no endereço com token. A rota confere o HMAC, grava um registro por id de evento e, quando o envelope traz telefone utilizável, cria ou reencontra o contato. A aba Underchat em Webhooks lista o que chegou, mostra o nome do contato e abre o JSON gravado. O gestor cria o endereço e cola o segredo na mesma aba. Esta etapa não abre conversa nem lead."
   },
   "lanes": [
     { "id": "entrada", "label": "O que chega da Underchat" },
@@ -12,7 +12,7 @@
     { "id": "dados", "label": "Onde fica guardado" },
     { "id": "humano", "label": "O que a equipe vê e faz" }
   ],
-  "mainPath": ["underchat", "rota", "hmac", "evento", "aba"],
+  "mainPath": ["underchat", "rota", "hmac", "evento", "contato", "aba"],
   "nodes": [
     {
       "id": "underchat",
@@ -55,9 +55,17 @@
       "sublabel": "um registro por event_id; reentrega não duplica"
     },
     {
-      "id": "arquivo",
+      "id": "contato",
       "lane": "dados",
       "col": 3,
+      "type": "table",
+      "label": "contacts",
+      "sublabel": "cria ou reencontra pelo telefone; conversa e lead ficam de fora"
+    },
+    {
+      "id": "arquivo",
+      "lane": "dados",
+      "col": 4,
       "type": "table",
       "label": "webhook_events_log",
       "sublabel": "arquivo cru com provider underchat"
@@ -68,12 +76,20 @@
       "col": 1,
       "type": "frontend",
       "label": "Webhooks › Underchat",
-      "sublabel": "URL, segredo, pausa, lista e JSON do evento"
+      "sublabel": "URL, segredo, pausa, lista, nome do contato e JSON do evento"
+    },
+    {
+      "id": "tela-contatos",
+      "lane": "humano",
+      "col": 2,
+      "type": "frontend",
+      "label": "CRM › Contatos",
+      "sublabel": "o cadastro nascido do evento aparece aqui"
     },
     {
       "id": "api-config",
       "lane": "humano",
-      "col": 2,
+      "col": 3,
       "type": "route",
       "label": "GET/POST/PATCH /api/v1/underchat/webhook-endpoint",
       "sublabel": "manager cria o endereço e grava o segredo"
@@ -91,6 +107,9 @@
     { "id": "e9", "from": "aba", "to": "api-config", "label": "cria endereço, cola segredo, pausa" },
     { "id": "e10", "from": "api-config", "to": "endereco", "label": "grava path_token e secret_encrypted" },
     { "id": "e11", "from": "arquivo", "to": "aba", "label": "falha de assinatura fica no arquivo; a lista de eventos só mostra o que passou" },
-    { "id": "e12", "from": "hmac", "to": "arquivo", "label": "recusa HMAC ainda deixa rastro no arquivo" }
+    { "id": "e12", "from": "hmac", "to": "arquivo", "label": "recusa HMAC ainda deixa rastro no arquivo" },
+    { "id": "e13", "from": "rota", "to": "contato", "label": "telefone utilizável cria ou reencontra o cadastro" },
+    { "id": "e14", "from": "contato", "to": "tela-contatos", "label": "o contato aparece em CRM › Contatos" },
+    { "id": "e15", "from": "contato", "to": "aba", "label": "a lista mostra o nome ou o telefone lido do envelope" }
   ]
 }

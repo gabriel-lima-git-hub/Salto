@@ -68,6 +68,14 @@ describe("UnderchatTab — JSON do evento", () => {
     );
 
     expect(screen.getByText("message.received")).toBeTruthy();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Quando",
+      "Tipo",
+      "Contato",
+      "Id do evento",
+      "JSON",
+    ]);
+    expect(screen.getAllByRole("cell")).toHaveLength(5);
     expect(screen.queryByTestId("underchat-evento-json")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Ver JSON" }));

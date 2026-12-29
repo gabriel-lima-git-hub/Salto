@@ -63,13 +63,13 @@ const contato: Contact = {
   first_service_at: null,
 };
 
-function renderTabela(contacts: Contact[] = [contato]) {
+function renderTabela(contacts: Contact[] = [contato], onSort: (column: string) => void = () => {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <ContactsTable contacts={contacts} orderBy="display_name" orderDir="asc" onSort={() => {}} />
+      <ContactsTable contacts={contacts} orderBy="display_name" orderDir="asc" onSort={onSort} />
     </QueryClientProvider>,
   );
 }
@@ -78,6 +78,29 @@ function linhaDoContato() {
   const nome = screen.getByText("Web Speed");
   return nome.closest("tr") as HTMLElement;
 }
+
+describe("ContactsTable — data de criação", () => {
+  afterEach(() => cleanup());
+
+  it("mostra a data de criação logo ao lado da última atividade", () => {
+    renderTabela();
+    const cabecalhos = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    const atividade = cabecalhos.indexOf("Última atividade");
+    const criacao = cabecalhos.indexOf("Data de criação");
+    expect(atividade).toBeGreaterThanOrEqual(0);
+    expect(criacao).toBe(atividade + 1);
+    const celulas = within(linhaDoContato()).getAllByRole("cell");
+    expect(celulas[criacao]).toHaveTextContent("01/10/2026");
+  });
+
+  it("ordena por created_at ao clicar no cabeçalho", async () => {
+    const user = userEvent.setup();
+    const onSort = vi.fn();
+    renderTabela([contato], onSort);
+    await user.click(screen.getByRole("button", { name: "Data de criação" }));
+    expect(onSort).toHaveBeenCalledWith("created_at");
+  });
+});
 
 describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
   beforeEach(() => vi.clearAllMocks());

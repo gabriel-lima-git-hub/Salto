@@ -2,7 +2,8 @@
  * POST /api/v1/webhooks/underchat/[token]
  *
  * A organização vem do path_token, nunca do corpo. HMAC fail-closed.
- * Persiste o evento e responde 2xx; não cria contato nem lead.
+ * Persiste o evento, cria ou reencontra o contato pelo telefone e responde 2xx.
+ * Não abre conversa nem lead.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -14,6 +15,7 @@ import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { conferirAssinaturaUnderchat } from "@/lib/underchat/assinatura";
 import { headersBatemComEnvelope, lerEnvelopeUnderchat } from "@/lib/underchat/envelope";
+import { garantirContatoDoEventoUnderchat } from "@/lib/underchat/garantir-contato";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import type { Json } from "@/lib/database.types";
 
@@ -162,6 +164,26 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const duplicado = insErr?.code === "23505";
 
+  const contato = await garantirContatoDoEventoUnderchat(admin, endpoint.organization_id, {
+    id: envelope.id,
+    type: envelope.type,
+    payload: envelope.payload,
+  });
+  if (!contato.ok) {
+    logger.error("[underchat.webhook] falha ao gravar contato", {
+      requestId,
+      organization_id: endpoint.organization_id,
+      error: contato.error,
+    });
+    await admin.from("webhook_events_log").insert({
+      ...logBase,
+      status: "error",
+      error_message: contato.error,
+      payload_parsed: envelope.payload as Json,
+    });
+    return fail("internal_error", "contact persist failed", 500, { requestId });
+  }
+
   const { error: logErr } = await admin.from("webhook_events_log").insert({
     ...logBase,
     status: "processed",
@@ -194,5 +216,25 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  return ok({ received: true, duplicate: duplicado }, { requestId });
+  if (contato.created) {
+    void audit({
+      action: "contact.created",
+      organizationId: endpoint.organization_id,
+      resourceType: "contact",
+      resourceId: contato.contactId,
+      requestId,
+      bypassedRls: true,
+      metadata: { source: "underchat", event_id: envelope.id, event_type: envelope.type },
+    });
+  }
+
+  return ok(
+    {
+      received: true,
+      duplicate: duplicado,
+      contact_id: contato.contactId,
+      contact_created: contato.created,
+    },
+    { requestId },
+  );
 }

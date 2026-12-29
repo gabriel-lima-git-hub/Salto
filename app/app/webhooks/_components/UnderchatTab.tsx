@@ -29,6 +29,7 @@ import {
   useUnderchatEvents,
   type UnderchatEventRow,
 } from "@/hooks/underchat/useUnderchatWebhook";
+import { contatoDoEnvelopeUnderchat } from "@/lib/underchat/contato-do-evento";
 import { UnderchatEventDetail } from "./UnderchatEventDetail";
 
 function urlDoEndpoint(pathToken: string): string {
@@ -83,6 +84,7 @@ export function UnderchatTab() {
             <li>{t("Cole a URL no webhook de saída da Underchat e copie o segredo que aparece uma vez.")}</li>
             <li>{t("Cole o segredo abaixo. Só então o teste assinado da Underchat passa.")}</li>
             <li>{t("Ative o webhook na Underchat. Cada evento vira um registro nesta lista.")}</li>
+            <li>{t("Quando o evento traz telefone, o contato entra ou é reencontrado em Contatos.")}</li>
           </ol>
 
           {!endpoint ? (
@@ -172,33 +174,43 @@ export function UnderchatTab() {
                 <TableRow>
                   <TableHead>{t("Quando")}</TableHead>
                   <TableHead>{t("Tipo")}</TableHead>
+                  <TableHead>{t("Contato")}</TableHead>
                   <TableHead>{t("Id do evento")}</TableHead>
                   <TableHead className="w-[1%]">{t("JSON")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {eventos.map((ev) => (
-                  <TableRow key={ev.id}>
-                    <TableCell className="whitespace-nowrap text-xs">
-                      {formatDistanceToNowStrict(new Date(ev.received_at), {
-                        addSuffix: true,
-                        locale,
-                      })}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{ev.event_type}</TableCell>
-                    <TableCell className="font-mono text-xs">{ev.event_id}</TableCell>
-                    <TableCell>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setEventoAberto(ev)}
-                      >
-                        {t("Ver JSON")}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {eventos.map((ev) => {
+                  const contato =
+                    ev.payload && typeof ev.payload === "object" && !Array.isArray(ev.payload)
+                      ? contatoDoEnvelopeUnderchat(ev.payload as Record<string, unknown>)
+                      : null;
+                  return (
+                    <TableRow key={ev.id}>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        {formatDistanceToNowStrict(new Date(ev.received_at), {
+                          addSuffix: true,
+                          locale,
+                        })}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{ev.event_type}</TableCell>
+                      <TableCell className="text-xs">
+                        {contato ? (contato.name ?? contato.phone) : "—"}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs">{ev.event_id}</TableCell>
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEventoAberto(ev)}
+                        >
+                          {t("Ver JSON")}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}
