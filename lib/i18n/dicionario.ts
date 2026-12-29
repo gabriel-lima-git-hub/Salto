@@ -5598,6 +5598,15 @@ export const DICIONARIO: Traducoes = {
     es: "Ningún evento todavía. Después de la prueba firmada, el registro aparece aquí.",
   },
   "Id do evento": { es: "Id del evento" },
+  JSON: { es: "JSON" },
+  "Ver JSON": { es: "Ver JSON" },
+  "JSON do evento": { es: "JSON del evento" },
+  "Corpo que a Underchat enviou, depois da conferência da assinatura.": {
+    es: "Cuerpo que Underchat envió, después de comprobar la firma.",
+  },
+  "Copiar JSON": { es: "Copiar JSON" },
+  "JSON copiado.": { es: "JSON copiado." },
+  "Não foi possível copiar o JSON.": { es: "No fue posible copiar el JSON." },
   "Crie o endereço antes de configurar o segredo.": {
     es: "Crea la dirección antes de configurar el secreto.",
   },
